@@ -56,10 +56,13 @@ for (const hz of [30, 60, 120, 240]) {
     const car = approach();
     const lock = { [direction]: true };
     drive(car, Math.round(.1*hz), lock, hz);
+    assert(!car.isDrifting);
+    drive(car,1,{...lock,brakeAmount:.04},hz);
+    assert(!car.isDrifting,'Trigger noise alone cannot start a drift');
     for (let i=0; i<2; i++) {
       drive(car, 1, { ...lock, shiftDownPressed: true }, hz);
       drive(car, Math.round(.08*hz), { ...lock, brakeAmount: .04 }, hz);
-      assert(!car.isDrifting, 'A shift or trigger noise cannot start a drift');
+      assert(car.isDrifting, 'An over-rev downshift while turning should start a drift');
     }
     drive(car, 1, { ...lock, brakeAmount: .12 }, hz);
     assert(car.isDrifting, 'A small brake tap after a double downshift initiates a slide');
@@ -70,7 +73,14 @@ for (const hz of [30, 60, 120, 240]) {
   drive(expired, 1, { brake: true }, hz);
   drive(expired, Math.round(.5*hz), {}, hz);
   drive(expired, 1, { shiftDownPressed: true }, hz);
+  drive(expired, Math.round(.3*hz), {}, hz);
   drive(expired, Math.round(.12*hz), { left: true }, hz);
+  for (const [speed,gear,steerAxis,expect] of [[88,3,0,false],[88,3,.2,false],[67,3,1,false],[88,4,1,false],[88,3,1,true],[88,2,-1,true]]) {
+    const car=approach(speed);
+    drive(car,1,{selectedGear:gear},hz);
+    drive(car,Math.round(.10*hz),{steerAxis},hz);
+    assert.equal(car.isDrifting,expect,JSON.stringify({hz,speed,gear,steerAxis}));
+  }
   assert(!expired.isDrifting, 'A shift cannot revive a stale brake tap');
 
   const [brake, single, double] = [0, 1, 2].map(n => enter(n, hz));
@@ -201,8 +211,8 @@ for(const hz of [30,60,120,240]){
   }
   assert(caught.minimum>held.minimum+2 && caught.exit>held.exit);
   if(hz===120) console.log('Direct 4-2-4 minimum mph, held vs corrected:',...[held,caught].map(r=>Math.round(r.minimum*2.23694)));
-  assert.equal(gateShift(hz,false,0).peak,0);
-  gateShift(hz,false,0,'AT');
+  assert(gateShift(hz,false,0).peak>.6);
+  assert.equal(gateShift(hz,false,0,'AT').peak,0);
 }
 
 // Remain sideways on power past the apex, with no second brake tap.

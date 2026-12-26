@@ -1,5 +1,10 @@
 # Rolling Start changelog
 
+## v1.0.8 — 26 December 2026
+
+- In Manual, you can now start a drift without tapping the brake. Turn in and downshift at a speed above the lower gear’s limit, then shift back up as the rear steps out.
+- Brake-assisted drifts still work. Automatic handling, gear ratios and top speeds are unchanged.
+
 ## v1.0.7 — 25 December 2026
 
 - Fixed an issue in Safari where menu audio worked but races could go silent when starting with a controller.

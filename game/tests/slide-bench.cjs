@@ -23,7 +23,7 @@ function load(src, name) {
 const cases = {
   'grip': { shifts: 0, brake: 0 },
   'no brake': { brake: 0 },
-  'noise only': { brake: .04, shifts: 2 },
+  'shift + noise': { brake: .04, shifts: 2 },
   'dry double': { brake: 0, shifts: 2 },
   'dry lift': { brake: 0, lift: 0 },
   'auto grip': { shifts: 0, auto: true, brake: 0 },
@@ -163,15 +163,13 @@ function report(src, check = false) {
     for (const hz of [30, 60, 120, 240]) for (const speed of [86, 88, 90]) {
       for (const timing of [-.05, 0, .05]) trials.push(run(params, hz, speed, timing));
     }
-    if (params.brake === 0) {
+    if (params.brake === 0 && params.shifts === 0) {
       assert(trials.every(r => r.entry === null), name + ' started a drift without braking');
     }
     if (check) {
-      const expectSlide = params.brake !== 0 && name !== 'noise only';
-      // At racing speed a single dry downshift or a brief lift is too little.
-      // Staying in fourth with a brake tap also washes out, even with rear slip.
-      // Two downshifts slow the car enough to keep the tyres in grip.
-      if (['grip', 'auto grip', 'no brake', 'dry lift', 'brake only'].includes(name)) {
+      const expectSlide = params.brake !== 0 || params.shifts !== 0;
+      // In manual a high-speed downshift now permits entry with no brake.
+      if (['grip', 'auto grip', 'brake only'].includes(name)) {
         assert(trials.every(r => r.wallX > track.roadHalfWidth), name + ' should reach the outside wall');
       } else if (name === 'long catch') {
         assert(trials.every(r => r.exit.x > 9 && (!r.walls || (r.end < r.firstWall && r.wallX > track.roadHalfWidth))),

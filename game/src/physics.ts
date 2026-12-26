@@ -526,7 +526,7 @@ export class PlayerCarPhysics {
     }
     this.shiftCut *= Math.exp(-3.1 * dt);
     this.brakeWindow = Math.max(0, this.brakeWindow - dt);
-    // A gear change can amplify turn-in, but only the pedal arms a slide.
+    // Keep the full half-second shift impulse for brake-assisted entries.
     this.shiftWindow = Math.max(0, this.shiftWindow - dt);
     if (!this.isDrifting && this.shiftWindow === 0) this.shiftKick = 0;
     if (downshift) {
@@ -552,14 +552,19 @@ export class PlayerCarPhysics {
     }
     const manual = this.transmission === 'MT';
     // Brake dive builds under pressure and bleeds off as power returns.
-    // Lifting also loads the front, but only the brake can free the tail.
+    // A lift loads the front less than a brake tap.
     const moving = Math.min(1, this.speed / 47);
     const loadTarget = autopilot ? 0 : moving * lerp(0.16 * (1 - gas), 1, Math.sqrt(brake));
     this.frontLoad = damp(this.frontLoad, loadTarget, loadTarget > this.frontLoad ? 21 : 4, dt);
     if (!autopilot && brake > (manual ? .09 : .18) && this.speed > 40 && !this.wallRecovery) {
       this.brakeWindow = manual ? .42 : .27;
     }
-    if (!this.isDrifting && this.brakeWindow > 0 && this.speed > 40 &&
+    // A deliberate over-rev downshift can break the rear loose as the
+    // driver turns in. Ordinary ratio changes and steering alone cannot.
+    const gearEntry = manual && !autopilot && !this.crash.active &&
+      this.shiftWindow > .25 && this.shiftKick > 0 && this.speed > this.gearLimit &&
+      Math.abs(steer) > .36;
+    if (!this.isDrifting && (this.brakeWindow > 0 || gearEntry) && this.speed > 40 &&
         Math.abs(this.steerInput) > 0.36 && steer * this.steerInput > 0.05 && this.wallRecovery === 0) {
       // Carry the driveline impulse through the catch and upshift. AT simulates
       // a kickdown. An unshifted fourth-gear slide has less rotation.

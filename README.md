@@ -169,14 +169,14 @@ The steps below use Bluewater Park’s normal layout. Reverse the steering direc
 ### Manual
 
 1. **Set up.** Leave some room on your left. Keep the throttle down as you approach the bend.
-2. **Start the slide.** Drop from fourth to third, tap the brake and steer left in one quick sequence. Release the brake as the rear swings out.
+2. **Start the slide.** At high speed, steer left and drop from fourth to third together. If you’re going faster than third can carry, the rear will step out without a brake tap. You can still tap the brake as you turn in, especially at lower speeds.
 3. **Shift back to fourth** while the car is still sideways. Stay on the gas. Holding third too long costs speed.
 4. **Adjust your line.** If you’re sliding towards the outside wall, steer further left to sharpen the angle. If the rear swings too far, give it a short tap right, then feed left steering back in. Holding right too long ends the slide.
 5. **Exit.** As the straight opens up, ease the steering back to centre. Aim to have the car straight before you reach the next pack.
 
-With the default arrow layout, hold **Z**, tap **A**, tap **X** as you press **←**, then tap **S** once the rear steps out. Use short steering taps to make corrections. If the front still pushes wide, ease off the gas briefly and try turning in earlier on the next run.
+With the default arrow layout, hold **Z**, tap **A** as you press **←**, then tap **S** once the rear steps out. Use short steering taps to make corrections. If the front still pushes wide, ease off the gas briefly and try turning in earlier on the next run.
 
-With **WASD**, hold **W**, tap **↓** to downshift, tap **S** as you turn with **A**, then tap **↑** to shift back up. You can also shift with **Q/E** or **←/→**.
+With **WASD**, hold **W**, tap **↓** to downshift as you turn with **A**, then tap **↑** to shift back up. You can also shift with **Q/E** or **←/→**.
 
 For a sharper entry, try **4 → 2 → 4** with the number keys. The extra rotation needs an earlier correction. A single downshift is enough for this circuit.
 
@@ -186,7 +186,7 @@ Tap the brake as you turn left. The gearbox handles the downshift. Release the b
 
 ### On a phone or tablet
 
-Turn your phone sideways. Drag anywhere on the left side to steer and lift your thumb to centre the wheel. Hold **GAS** with your right thumb. For an automatic drift, slide across to **BRAKE** briefly as you turn, then slide back to **GAS**. In manual, tap **▼** before braking and **▲** as the rear steps out.
+Turn your phone sideways. Drag anywhere on the left side to steer and lift your thumb to centre the wheel. Hold **GAS** with your right thumb. For an automatic drift, slide across to **BRAKE** briefly as you turn, then slide back to **GAS**. In Manual at high speed, tap **▼** as you turn in and **▲** as the rear steps out. Keep **GAS** held throughout.
 
 Tap **Ⅱ → Controls → Touch** to change steering sensitivity. Start with **Normal**. Try **Quick** or **Fast** if you prefer shorter thumb movements.
 
