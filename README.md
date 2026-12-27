@@ -82,6 +82,8 @@ The last race takes you through the waterfront at night. Watch for the monorail,
 
 ## Racing the CPU
 
+Watch the front wheels as rivals drift. Drivers make small corrections mid-slide and gradually straighten the car as the corner opens up.
+
 Look for the pink POMZIK #17, lime VEKZIN #16 and ice-white ALPYROX #82 in traffic. Match the cars to their garage panels at Redrock Ridge, then spot POMZIK’s headphones on the streets of Harbour City. The teams and their sponsors are fictional. No real-world sponsorship or endorsement is implied.
 
 All **39 rivals** race on both Standard and Mirror. There’s **no rubber banding**. Building a lead doesn’t make the CPU faster, and falling behind won’t make the leaders wait. Rivals can still use your slipstream, pull out to pass and cover the inside under braking.

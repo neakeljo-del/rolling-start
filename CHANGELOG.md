@@ -2,6 +2,7 @@
 
 ## v1.0.9 — 27 December 2026
 
+- CPU drivers now make small steering corrections during drifts and straighten up gradually on corner exits across all five courses.
 - Manual acceleration at low speed now works the same way on all five courses. Higher gears pull away more slowly, so downshift after slowing down. Automatic shifting and top speeds are unchanged.
 
 ## v1.0.8 — 26 December 2026

@@ -85,6 +85,34 @@ const dt = 1 / 120;
   console.log('Five-course manual launch, automatic kickdown and impact recovery passed.');
 }
 
+{
+  const car=pack.cars[26];
+  for(const hz of [60,120,240]){
+    const sample=direction=>{
+      pack.resetForRollingStart(track);
+      const trace=[];
+      for(let tick=0;tick<5*hz;tick++){
+        pack.balanceSlide(car,tick<3*hz ? .31*direction : 0,true,1/hz);
+        const angle=car.slip*direction || 0;
+        assert(angle>=0 && angle<.47);
+        if(tick>=3*hz+hz/10)assert(angle<=trace.at(-1)+1e-6);
+        trace.push(angle);
+      }
+      const held=trace.slice(hz,3*hz);
+      const range=(Math.max(...held)-Math.min(...held))*180/Math.PI;
+      const release=trace.slice(3*hz).findIndex(a=>a<.03)/hz;
+      // Peak-to-peak angle in a steady bend, then time to reach 1.7°.
+      assert(range>4.5 && range<6, 'Expected visible, bounded steering corrections');
+      assert(release>.75 && release<1, 'Expected a gradual unwind on a clear exit');
+      assert.equal(car.slip,0);
+      assert.equal(pack.slides[car.id].steer,0);
+      return trace;
+    };
+    assert.deepEqual(sample(1),sample(-1));
+  }
+  console.log('Controlled slide, gradual release, steering reset and mirror symmetry passed');
+}
+
 const formationTicks = physics.ROLLING_START_SECONDS / dt;
 assert.equal(formationTicks,600);
 

@@ -117,6 +117,11 @@ export class AIPackManager {
   private readonly aisle=new Int8Array(this.count);
   private readonly hallBank=new Int8Array(this.count);
   private readonly passSide = new Int8Array(this.count);
+  // Steering corrections have their own response time. The wheels lead
+  // the resulting change in body angle, including on the way out.
+  private readonly slides=Array.from({length:this.count},()=>({
+    steer:0, yawRate:0, trim:0, next:0, step:0
+  }));
   private readonly tow = new Float64Array(this.count);
   private readonly travel = new Float64Array(this.count);
   private readonly lateralSpeed = new Float64Array(this.count);
@@ -174,6 +179,8 @@ export class AIPackManager {
     this.wallStrike = null;
     this.passSide.fill(0);
     this.tow.fill(0);
+    for (const slide of this.slides)
+      slide.steer=slide.yawRate=slide.trim=slide.next=slide.step=0;
     this.hallBank.fill(0);
     this.lateralSpeed.fill(0);
     this.impactCount = 0;
@@ -452,6 +459,43 @@ export class AIPackManager {
       }
     }
     if(edge>track.halfWidthAt(car.s))shoulderDrag(car,dt);
+  }
+
+  private balanceSlide(car:AICar, angle:number, free:boolean, dt:number) {
+    const state=this.slides[car.id];
+    if (!car.slip) {
+      state.steer=state.yawRate=state.trim=state.next=0;
+      if (!angle) return;
+    }
+    const strength=smoothstep(Math.abs(angle),.055,.25);
+    const releasing=!angle || car.slip*angle<0;
+    const direction=Math.sign(angle);
+    // The driver samples the yaw error at irregular intervals. Small
+    // differences in steering input settle through tyre response below.
+    state.next-=dt;
+    if (releasing) {
+      state.trim=state.next=0;
+    } else if (state.next<=0) {
+      const step=state.step++;
+      const phase=(car.id+1)*5.31+this.variation;
+      const variation=Math.sin(phase+step*2.37);
+      state.next=.245+.083*variation+.019*(car.id%3);
+      const error=angle-car.slip-state.yawRate*.12;
+      const touch=.039*Math.sin(phase+step*1.87)+.018*Math.sin(step*3.5-phase);
+      state.trim=strength*clamp(.16*error+direction*touch,-.057,.057);
+    }
+    // Unwind gradually on a clear exit. Leave space sooner for traffic.
+    const target=clamp(angle*.93+state.trim,-.47,.47);
+    // Only slow the return when the bend opens. A steering correction
+    // during a sustained drift should still move the rear promptly.
+    const unwinding=releasing || Math.abs(angle)*.93<Math.abs(car.slip)-.065;
+    const response=!free ? 6.5 : unwinding ? 2.05 : 9;
+    const desiredRate=clamp((target-car.slip)*response,-1.75,1.75);
+    state.yawRate=damp(state.yawRate,desiredRate,releasing ? response*4 : 17,dt);
+    const next=clamp(car.slip+state.yawRate*dt,-.47,.47);
+    car.slip=releasing && (next*car.slip<=0 || Math.abs(next)<.002) ? 0 : next;
+    const counter=-car.slip*.78+state.trim*1.65-state.yawRate*.055;
+    state.steer=car.slip ? damp(state.steer,clamp(counter,-.47,.47),18,dt) : 0;
   }
 
   private driveRival(
@@ -914,7 +958,7 @@ export class AIPackManager {
     // Keep the line controller's turn-in and speed budget independent
     // of how long a specialist holds the body sideways on countersteer.
     const specialist=car.style==='drift';
-    const entrySlip=specialist && car.slip ? car.lineSlip : car.slip;
+    const entrySlip=car.lineSlip;
     let desired=0,hold=0;
     if (free && (corner>.12 || car.slip)) {
       const k = track.sampleAt(car.s,true).curvature;
@@ -942,8 +986,7 @@ export class AIPackManager {
     car.lineSlip=damp(entrySlip,desired,!free?13:desired?5.5:7,dt);
     if (!desired && Math.abs(car.lineSlip)<.004) car.lineSlip=0;
     const angle=Math.abs(hold)>Math.abs(desired)?hold:desired;
-    car.slip=specialist ? damp(car.slip,angle,!free?13:angle?5.5:7,dt) : car.lineSlip;
-    if (!angle && Math.abs(car.slip)<.004) car.slip=0;
+    this.balanceSlide(car,angle,free,dt);
     // Rotate toward the apex on entry and let the rear run wide on exit.
     if (free && car.lineSlip) {
       lane += (car.lineSlip-desired)*2.6;
@@ -1215,7 +1258,7 @@ export class AIPackManager {
     this.basis.makeBasis(sample.right, sample.up, this.back.copy(sample.tangent).negate());
     visual.root.quaternion.setFromRotationMatrix(this.basis);
     visual.root.rotateY(car.slip - Math.atan2(this.lateralSpeed[car.id], Math.max(35, car.speed)));
-    if (visual.frontWheels) for (const wheel of visual.frontWheels) wheel.rotation.y = -car.slip*.78;
+    if (visual.frontWheels) for (const wheel of visual.frontWheels) wheel.rotation.y = car.slip ? this.slides[car.id].steer : 0;
     if (this.spinTime[car.id]>0) {
       const t = 1-this.spinTime[car.id]/SPIN_SECONDS;
       visual.root.rotateY(this.spinSide[car.id]*Math.PI*2*t*t*(3-2*t));
