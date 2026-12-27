@@ -35,7 +35,7 @@ const BEND_PACE: Record<string,{AT:number,MT:number}> = {
   cairn:   {AT:.65, MT:.2},
   redrock: {AT:2.95,MT:.35},
   coast:   {AT:4.25,MT:2.6},
-  harbour: {AT:-.6, MT:-1.1},
+  harbour: {AT:-.6, MT:-.5},
 };
 
 // Braking and line preferences travel with the livery, even when the grid changes.

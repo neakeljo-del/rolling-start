@@ -81,6 +81,8 @@ The soundtrack is **Départ Lancé**. Both Standard and Mirror have their own la
 
 The last race takes you through the waterfront at night. Watch for the monorail, leave room to change direction through the mountain hairpins and brake before the last tight turn. Complete the Arcade Race to see the end credits over live 3D racing on all five courses after results. Press Confirm, tap Skip or release and press the accelerator again to go straight to initials or the leaderboard. The full credits and licence notices are available under Settings → Credits.
 
+In Manual, King, Nova and Cobalt carry more speed through Harbour City’s medium and fast bends.
+
 ## Racing the CPU
 
 Watch the front wheels as rivals drift. Drivers make small corrections mid-slide and gradually straighten the car as the corner opens up.

@@ -4,6 +4,7 @@
 
 - Rivals on all five courses can cover the inside earlier and tuck into your slipstream after you pass. If their first attempt stalls, they can drop back for another run.
 - In both Automatic and Manual at Crescent Bay, King, Nova and Cobalt carry a little more speed through faster sections early in the race. The extra pace fades out by 40% of lap two.
+- In Manual at Harbour City, King, Nova and Cobalt carry a little more speed through medium and fast bends. Automatic is unchanged.
 
 ## v1.0.11 — 27 December 2026
 
