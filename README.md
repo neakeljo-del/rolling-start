@@ -217,7 +217,7 @@ The table shows the default bindings. Press **K** on the title screen to switch 
 | Shift down / up | A / S | ↓ / ↑, Q / E or ← / → | L1 / R1 | ▼ / ▲ (Manual) |
 | Select gear directly | 1–4 | 1–4 | — | — |
 | Change camera | C or 5–8 | C or 5–8 | Triangle | Tap CAM |
-| Look around | — | — | Right stick (release to centre) | — |
+| Look around (countdown and race) | — | — | Right stick (release to centre) | — |
 | Look back (hold) | Space | Space | Circle (Xbox B) | Hold CAM |
 | Pause | Esc | Esc | Options | II |
 | Retry section practice | D | P | Square | RETRY |

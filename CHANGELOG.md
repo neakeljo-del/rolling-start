@@ -2,7 +2,7 @@
 
 ## v1.0.10 — 27 December 2026
 
-- Use the right stick on a standard gamepad to look around while driving. Release it to return to your selected camera. The existing look-back button still works.
+- Use the right stick on a standard gamepad to look around during the rolling-start countdown and while driving. Release it to return to your selected camera. The existing look-back button still works.
 - Fixed cars overlapping during post-race cinematics, including close finishes and side-by-side passes.
 
 ## v1.0.9 — 27 December 2026

@@ -1239,7 +1239,7 @@ class RollingStartGame {
   private glanceYaw = 0;
 
   private updateGlance(dt:number) {
-    if(this.phase!=='racing'||this.lookingBack||this.player.crash.active||this.player.spinning){
+    if((this.phase!=='racing'&&this.phase!=='countdown')||this.lookingBack||this.player.crash.active||this.player.spinning){
       this.glanceYaw=0;
       return;
     }
@@ -1594,6 +1594,9 @@ class RollingStartGame {
         flyTarget.lerp(new THREE.Vector3(tx*this.track.direction,ty,tz),lift);
       }
       if (technical) flyPosition.y += 13 * Math.sin(lift*Math.PI);
+      // Pan from the moving flyover eye so the intro clock and descent
+      // continue uninterrupted while the driver looks around.
+      if(this.glanceYaw)flyTarget.sub(flyPosition).applyAxisAngle(road.up,-this.glanceYaw).add(flyPosition);
       if (technical && this.cameraMode === 2) {
         // Clear the nose while still high, then settle to bumper height.
         const descent = THREE.MathUtils.smootherstep(flyover,.16,.74);

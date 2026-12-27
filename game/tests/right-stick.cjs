@@ -30,6 +30,22 @@ for(const course of courses){
     flightView:0,flightSide:0,incidentView:0,travelYaw:0,slideView:0,exitYaw:0,exitTime:0,roll:0,rollSpeed:0,
     pitch:0,pitchSpeed:0,bump:new T.Vector3(),bumpVelocity:new T.Vector3()});
   const hold=(yaw,time)=>{rig.pad.lookYaw=yaw;for(let i=0;i<hz*time;i++)rig.updateCamera(1/hz)};
+  rig.phase='countdown';
+  for(const seconds of [5,3,2,1]){
+    rig.countdownTimer=seconds;
+    hold(0,.5);
+    const introEye=camera.position.clone(),introView=camera.quaternion.clone();
+    hold(Math.PI/2,.5);
+    assert(camera.quaternion.angleTo(introView)>.4,'Countdown ignored right stick at '+seconds);
+    hold(0,.36);
+    assert(camera.position.distanceTo(introEye)<1e-5&&camera.quaternion.angleTo(introView)<1e-5,'Restore countdown camera');
+  }
+  rig.countdownTimer=0;
+  hold(-Math.PI/2,.6);
+  const beforeGo=camera.quaternion.clone();
+  rig.phase='racing';
+  rig.updateCamera(1/hz);
+  assert(camera.quaternion.angleTo(beforeGo)<.01,'Glance dropped at GO');
   hold(0,1);
   const eye=camera.position.clone(),q=camera.quaternion.clone(),frame=track.sampleAt(0);
   for(const side of [-1,1,2]){
