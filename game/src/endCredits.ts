@@ -1,10 +1,29 @@
+import type {CreditCamera} from './attract';
 import {actionKey} from './buttons';
 import {opening,tracks,closing} from './credits';
 import {paints,scopedMark} from './courseMarks';
 import './endCredits.css';
 
 type Course={id:string,name:string};
-type Shot={scene:string,seconds:number,rows:typeof opening,course?:Course,logo?:boolean,angle?:number};
+type Shot=CreditCamera & {scene:string,rows:typeof opening,course?:Course,logo?:boolean};
+
+export function creditShots(courses:readonly Course[]):Shot[]{
+  // Harbour keeps running after its music card. Follow different cars
+  // through the summit and descent without restarting the pack.
+  const finale:Pick<CreditCamera,'view'|'driver'>[]=[
+    {view:'front',driver:0},{view:'crane',driver:27},{view:'chase',driver:29}
+  ];
+  const views:Record<string,CreditCamera['view']>={
+    '777':'chase',cairn:'front',redrock:'crane',coast:'front',harbour:'chase'
+  };
+  return [
+    {scene:'harbour',view:'crane',driver:33,seconds:5,rows:opening,logo:true},
+    ...courses.map(course=>({view:views[course.id],scene:course.id,seconds:3.5,course,
+      rows:[{role:'Course music',name:tracks[course.id]}]})),
+    ...closing.map((rows,i)=>({...finale[i],scene:'harbour',seconds:5,rows})),
+    {scene:'harbour',seconds:4,view:'front',driver:32,rows:[{role:'',name:'Thanks for playing!',detail:'© 2026 Tak-John Cheung'}],logo:true}
+  ];
+}
 
 export class EndCredits {
   private panel=document.createElement('dialog');
@@ -16,14 +35,8 @@ export class EndCredits {
   private sound?:()=>void;
   private signOff?:()=>void;
 
-  constructor(courses:readonly Course[],private scene:(id:string,angle:number,split:boolean)=>void){
-    this.shots=[
-      {scene:'harbour',seconds:5,rows:opening,logo:true},
-      ...courses.map((course,i)=>({angle:[0,2,1,0,2][i],scene:course.id,seconds:3.5,course,
-        rows:[{role:'Course music',name:tracks[course.id]}]})),
-      ...closing.map((rows,i)=>({angle:i,scene:'harbour',seconds:5,rows})),
-      {scene:'harbour',seconds:4,angle:0,rows:[{role:'',name:'Thanks for playing!',detail:'© 2026 Tak-John Cheung'}],logo:true}
-    ];
+  constructor(courses:readonly Course[],private scene:(id:string,shot:CreditCamera,split:boolean)=>void){
+    this.shots=creditShots(courses);
     this.panel.id='end-credits';
     this.panel.setAttribute('aria-label','Rolling Start credits');
     this.frame.className='ending-shot';
@@ -68,10 +81,11 @@ export class EndCredits {
     next?.();
   }
   private draw(){
-    const {scene,course,rows,logo,angle=0}=this.shots[this.index];
+    const shot=this.shots[this.index];
+    const {scene,course,rows,logo}=shot;
     this.frame.style.setProperty('--ink',paints[scene][2]);
     this.frame.style.setProperty('--light',paints[scene][0]);
-    this.scene(scene,angle,rows.length>1);
+    this.scene(scene,shot,rows.length>1);
     if(this.index===this.shots.length-1)this.signOff?.();
     const mark=course?scopedMark(scene,course.name,'ending'):'';
     const wide=rows.length>1;

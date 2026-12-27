@@ -2,7 +2,7 @@ import {installScrollCues} from './scrollCues';
 import {Wheel} from './wheel';
 import {startScroll,stopScroll} from './menuRepeat';
 import {EndCredits} from './endCredits';
-import {Attract} from './attract';
+import {Attract,type CreditCamera} from './attract';
 import {Tour} from './tour';
 import {disposeTrack} from './disposeTrack';
 import {Scores} from './scores';
@@ -190,7 +190,7 @@ class RollingStartGame {
   private readonly statTopSpeed = document.getElementById('stat-top-speed')!;
 
   private accumulator = 0;
-  private readonly ending=new EndCredits(circuits,(id,angle,split)=>this.creditScene(id,angle,split));
+  private readonly ending=new EndCredits(circuits,(id,shot,split)=>this.creditScene(id,shot,split));
   private readonly pause = new PitMenu(
     () => this.resumeRace(),
     () => { this.resumeRace(); this.restart(); },
@@ -1655,11 +1655,11 @@ class RollingStartGame {
 
   // Borrow the fleet and renderer, never the player's timing or record key.
   private creditTrack?:SpeedwayTrack;
-  private creditAngle=0;
+  private creditShot?:CreditCamera;
   private creditSplit=false;
   private creditTime=0;
   private shotTime=0;
-  private creditScene(id:string,angle:number,split:boolean){
+  private creditScene(id:string,shot:CreditCamera,split:boolean){
     const course=circuits.find(c=>c.id===id)!;
     if(this.creditTrack?.course!==course){
       if(this.creditTrack&&this.creditTrack!==this.track)this.scene.remove(this.creditTrack.group);
@@ -1675,7 +1675,7 @@ class RollingStartGame {
       this.creditTime=0;
     }
     this.shotTime=0;
-    this.creditAngle=angle;
+    this.creditShot=shot;
     this.creditSplit=split;
     this.runCredits(0);
     this.lastFrameTime=performance.now();
@@ -1693,7 +1693,7 @@ class RollingStartGame {
     const w=this.bufferWidth,h=this.bufferHeight;
     if(this.creditSplit&&w&&h)this.camera.setViewOffset(w,h,w>h?-w*.24:0,w>h?0:h*.33,w,h);
     else if(this.camera.view?.enabled)this.camera.clearViewOffset();
-    this.renderDemo(track,elapsed,this.creditAngle);
+    this.renderDemo(track,elapsed,this.creditShot);
   }
 
   private clearCreditScene(){
@@ -1704,9 +1704,9 @@ class RollingStartGame {
     this.setSky(this.track);
   }
 
-  private renderDemo(track:SpeedwayTrack,elapsed:number,angle?:number){
+  private renderDemo(track:SpeedwayTrack,elapsed:number,shot?:CreditCamera){
     this.aiPack.syncVisuals(track);
-    const car=this.demoRace.frame(this.camera,track,this.aiPack,this.reducedMotion.matches,angle,this.shotTime);
+    const car=this.demoRace.frame(this.camera,track,this.aiPack,this.reducedMotion.matches,shot,this.shotTime);
     const focus=car.visual.root.position;
     track.updateScenery(elapsed,car.s,0,focus);
     track.shutter.value=this.reducedMotion.matches?0:car.speed*.0052;

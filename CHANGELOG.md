@@ -1,5 +1,11 @@
 # Rolling Start changelog
 
+## v1.0.14 — 27 December 2026
+
+- New attract-mode shots across all five courses and revised end credits follow CPU drivers through drifts, steering corrections and gradual exits.
+- Reframed the championship drive to keep the trailing cars in view.
+- Improved post-finish spacing when several cars are squeezed against a barrier.
+
 ## v1.0.13 — 27 December 2026
 
 - Section Practice now keeps the selected section in view and shows a glimpse of the next one where space allows. The list adjusts when you resize the window or rotate your screen.

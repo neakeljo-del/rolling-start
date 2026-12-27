@@ -38,10 +38,10 @@ export function parade({renderer,scene,track,daylight}:ParadeScene,liveries:CarL
   const road=track.sampleAt(0),rail=track.sampleAt(0);
   const shots=[
     // Home straight, suspension bridge, illuminated city and waterfront.
-    {start:-256,speed:34,behind:false,side:1},
-    {start:10580,speed:43,behind:true,side:-1},
-    {start:85,speed:32,behind:false,side:1},
-    {start:10950,speed:39,behind:true,side:-1}
+    {start:-256,speed:34,behind:false,side:1,distance:10,height:2.45,lift:.6},
+    {start:10580,speed:43,behind:true,side:-1,distance:19,height:7,lift:2.4},
+    {start:85,speed:32,behind:false,side:-1,distance:13,height:4.9,lift:-1.6},
+    {start:10950,speed:39,behind:true,side:1,distance:16.5,height:3.55,lift:-.85}
   ];
   let t=0,frame=0,last=performance.now(),travel=0;
   function draw(now:number){
@@ -67,11 +67,11 @@ export function parade({renderer,scene,track,daylight}:ParadeScene,liveries:CarL
     }
     track.sampleAt(s,road);
     const focus=cars[0].root.position;
-    // Allow for the trailing pair and the results strip at the bottom of the frame.
-    const distance=(rear?16.5:10)+Math.max(0,1.35/aspect-1)*5.5;
+    // Allow for the trailing pair and the scrolling credits at the top of the frame.
+    const distance=shot.distance+Math.max(0,1.35/aspect-1)*5.5;
     track.sampleAt(s+(rear?-distance:distance),rail);
     camera.position.copy(rail.pos).addScaledVector(rail.right,sweep*(portrait?1.1:3.4))
-      .addScaledVector(rail.up,(rear?4.45:2.45)+.75*sweep);
+      .addScaledVector(rail.up,shot.height+shot.lift*sweep);
     camera.up.copy(rail.up);
     camera.aspect=aspect;
     camera.fov=T.MathUtils.clamp(63/aspect,39,79);

@@ -93,6 +93,7 @@ export class FinishSequence {
   private readonly convoy: (AICar | PlayerCarPhysics)[] = [];
   private readonly finishWidth:number[]=[];
   private readonly finishLength:number[]=[];
+  private readonly pushedForward=new Set<AICar | PlayerCarPhysics>();
   private readonly forward=new THREE.Vector3();
   private roadFrame?:ReturnType<SpeedwayTrack['sampleAt']>;
   public separateRunout(track:SpeedwayTrack, player:PlayerCarPhysics, cars:readonly AICar[]) {
@@ -109,8 +110,13 @@ export class FinishSequence {
       this.finishWidth[i]=car.crash.active ? 2.85 : 1.22*cos+2.5*sin;
       this.finishLength[i]=car.crash.active ? 2.85 : 2.5*cos+1.22*sin;
     }
+    // At a barrier a car may have to move forward to clear the player.
+    // Propagate that clearance through the queue instead of pushing the
+    // same car back into the player on the next pair check.
+    this.pushedForward.clear();
+    this.pushedForward.add(player);
     let changed=false;
-    for(let pass=0;pass<12;pass++){
+    for(let pass=0;pass<field.length;pass++){
       let moved=false;
       for(let i=1;i<field.length;i++){
         const a=field[i];
@@ -137,7 +143,8 @@ export class FinishSequence {
             b.lateral-=dir*(space-shift);
           }else{
             const rear=gap>0?b:a,front=gap>0?a:b;
-            const car=j===0?a:rear;
+            const car=front!==player&&this.pushedForward.has(rear)?front:rear;
+            if(car===front)this.pushedForward.add(front);
             const offset=car===rear?-ds:ds;
             car.totalDistance+=offset;
             car.s=track.wrapS(car.s+offset);

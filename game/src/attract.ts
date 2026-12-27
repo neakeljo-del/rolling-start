@@ -3,15 +3,19 @@ import type {AIPackManager} from './ai';
 import type {PlayerCarPhysics} from './physics';
 import type {SpeedwayTrack} from './track';
 
-// Starting distances in race metres. Each four-second cut follows a
-// contender in the repeatable field. The normal race AI decides the passes.
-const reels:Record<string,[number,number,number,number]>={
-  '777':[200,6,13,30],
-  cairn:[255,30,15,14],
-  redrock:[690,30,13,37],
-  coast:[755,32,15,0],
-  harbour:[4600,23,26,23]
+type View='chase'|'front'|'crane';
+export type CreditCamera={view:View,seconds:number,driver?:number};
+type Reel={start:number,drivers:[number,number,number],credit:number};
+// Race metres and grid indices, not door numbers. Each four-second cut
+// includes the exit of a natural slide. The race AI still decides the passes.
+const reels:Record<string,Reel>={
+  '777':   {start:410, drivers:[29,33,26],credit:22},
+  cairn:   {start:1100,drivers:[4,25,10],credit:33},
+  redrock: {start:2520,drivers:[26,25,20],credit:27},
+  coast:   {start:755, drivers:[6,0,10],credit:4},
+  harbour: {start:5650,drivers:[0,10,32],credit:28}
 };
+const views:View[]=['chase','front','crane'];
 
 export class Attract {
   private ticks=0;
@@ -20,7 +24,7 @@ export class Attract {
   constructor(private spectator:PlayerCarPhysics){}
   start(track:SpeedwayTrack,pack:AIPackManager){
     this.ticks=0;
-    const [start]=reels[track.course.id];
+    const {start}=reels[track.course.id];
     // Keep the unrendered player well clear of the field and its wake.
     this.spectator.resetForRollingStart(track,'MT',start-600);
     this.spectator.lateral=1000;
@@ -35,26 +39,29 @@ export class Attract {
     pack.update(dt,track,this.spectator,true);
     this.ticks++;
   }
-  frame(camera:T.PerspectiveCamera,track:SpeedwayTrack,pack:AIPackManager,reduced:boolean,angle?:number,shotTime=0){
-    const shot=reduced?0:angle??Math.min(2,Math.floor(this.ticks/480));
-    const t=T.MathUtils.smootherstep((angle===undefined?this.ticks-480*shot:shotTime*120)/480,0,1);
-    const car=pack.cars[reels[track.course.id][shot+1]];
-    const portrait=camera.aspect<1.1;
-    const extra=portrait?4:0;
-    // Stay above roof height and inside the barriers, including on banked turns.
-    const distance=shot===1?11+extra:-((shot===2?19:10)+extra);
+  frame(camera:T.PerspectiveCamera,track:SpeedwayTrack,pack:AIPackManager,reduced:boolean,credit?:CreditCamera,shotTime=0){
+    const reel=reels[track.course.id];
+    const cut=Math.min(2,Math.floor(this.ticks/480));
+    const view=reduced?'chase':credit?.view??views[cut];
+    const id=credit ? credit.driver??reel.credit : reel.drivers[reduced?0:cut];
+    const car=pack.cars[id];
+    const phase=credit?shotTime/credit.seconds:(this.ticks-480*cut)/480;
+    const t=reduced ? .5 : T.MathUtils.smootherstep(phase,0,1);
+    const front=view==='front',crane=view==='crane',portrait=camera.aspect<1.1;
+    // Move along the road instead of rotating with the sliding chassis.
+    // The three-quarter front view holds one side to reveal countersteer.
+    const distance=(front?1:-1)*((front?10+1.5*t:crane?18-5*t:10-1.5*t)+(portrait?4:0));
     const rail=track.sampleAt(car.s+distance,this.rail);
-    const drift=reduced?0:2*t-1;
-    const offset=shot===0?car.lateral*.55+track.direction*drift*2:
-      shot===1?track.direction*(4-5*t):track.direction*(-7+5*t);
+    const side=reduced?0:front?5-2*t:crane?-7+6*t:2.8-4*t;
+    const offset=car.lateral*(crane ? .4 : .72)+track.direction*side;
     const limit=track.halfWidthAt(car.s+distance)-1.5;
     camera.position.copy(rail.pos).addScaledVector(rail.right,T.MathUtils.clamp(offset,-limit,limit))
-      .addScaledVector(rail.up,shot===0?3.4-.55*drift:shot===1?3.4+1.8*t:10-5*t);
+      .addScaledVector(rail.up,front?3.1+1.25*t:crane?11-5*t:3.9-1.05*t);
     camera.up.set(0,1,0).lerp(rail.up,.4).normalize();
-    this.aim.copy(car.visual.root.position).addScaledVector(rail.up,1.05)
-      .addScaledVector(rail.tangent,shot===1?-1:shot===2?5:2.5);
+    this.aim.copy(car.visual.root.position).addScaledVector(rail.up,credit ? .85 : 1.05)
+      .addScaledVector(rail.tangent,credit?0:front?-.8:crane?3:1.6);
     camera.lookAt(this.aim);
-    camera.fov=(shot===2?48:57)+(portrait?12:0);
+    camera.fov=(crane?48:front?49:54)+(portrait?12:0);
     camera.updateProjectionMatrix();
     return car;
   }
