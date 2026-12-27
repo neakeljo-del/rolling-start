@@ -39,7 +39,10 @@ jobs:
             });
             win.loadFile('index.html');
           });
-          '@ | Set-Content -Path "main.js" -Encoding UTF8
+          app.on('window-all-closed', () => {
+            if (process.platform !== 'darwin') app.quit();
+          });
+          '@ | Set-Content -Path "index.js" -Encoding UTF8
           npx @electron/packager . RollingStart --platform=win32 --arch=x64 --out=dist
 
       - name: Mettre le .exe à disposition
