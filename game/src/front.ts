@@ -80,6 +80,12 @@ export class Front {
     this.chart.setAttribute("aria-live","polite");
     this.root.append(this.chart,this.logo,this.header,this.caption,this.showcase.root,this.list,this.back,this.footer);
     document.getElementById('title-screen')!.append(this.root);
+    window.addEventListener('resize',()=>{
+      if(this.page==='section'){
+        this.fitSectionList();
+        this.revealSection();
+      }
+    });
     this.show('title');
   }
   mirror(){
@@ -175,19 +181,43 @@ export class Front {
       };
       return b;
     }));
+    if(page==='section')this.fitSectionList();
+    else this.list.style.rowGap='';
     this.highlight();
     if(page!=='title'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
       this.list.animate([{transform:'translateX(-8%)',opacity:.2},{transform:'none',opacity:1}],{duration:155});
+  }
+  private fitSectionList(){
+    const list=this.list;
+    list.style.rowGap='';
+    const edge=list.clientHeight;
+    if(!edge||list.scrollHeight<=edge+1)return;
+    // If the fade falls in a gap, share the space needed for a preview
+    // across the preceding gaps, keeping the button hit areas intact.
+    const gap=parseFloat(getComputedStyle(list).rowGap);
+    const rows=Array.from(list.children) as HTMLElement[];
+    const next=rows.findIndex(row=>row.offsetTop>edge-18);
+    if(next<1)return;
+    const previous=rows[next-1];
+    if(previous.offsetTop+previous.offsetHeight>edge+10)return;
+    const spacing=gap-(rows[next].offsetTop+18-edge)/next;
+    // On short screens keep the minimum gap and fade the preceding row instead.
+    if(spacing>=4)list.style.rowGap=spacing+'px';
+    else if(next>1)list.style.rowGap=gap+(edge-previous.offsetTop-previous.offsetHeight/2)/(next-1)+'px';
+  }
+  private revealSection(){
+    const selected=this.list.children[this.index] as HTMLElement;
+    if(!selected)return;
+    const next=selected.nextElementSibling as HTMLElement|null;
+    const top=selected.offsetTop, bottom=next?next.offsetTop+18:top+selected.offsetHeight+14;
+    if(top<this.list.scrollTop)this.list.scrollTop=top;
+    else if(bottom>this.list.scrollTop+this.list.clientHeight)this.list.scrollTop=Math.min(top,bottom-this.list.clientHeight);
   }
   private highlight(){
     if(this.page==='section'){
       this.sectionIndex=this.index;
       this.sectionCount.textContent=(this.index+1)+' / '+this.list.children.length;
-      const selected=this.list.children[this.index] as HTMLElement;
-      // Leave room for the scroll cue below the selected row.
-      const top=selected.offsetTop, bottom=top+selected.offsetHeight+14;
-      if(top<this.list.scrollTop)this.list.scrollTop=top;
-      else if(bottom>this.list.scrollTop+this.list.clientHeight)this.list.scrollTop=bottom-this.list.clientHeight;
+      this.revealSection();
       this.chart.innerHTML=sectionMap(this.game.track(),this.section)+
         '<div><b>●</b> Entry　 <i>■</i> Exit<span class="touch-controls">　 Tap again to confirm</span></div>';
     }

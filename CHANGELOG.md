@@ -1,5 +1,9 @@
 # Rolling Start changelog
 
+## v1.0.13 — 27 December 2026
+
+- Section Practice now keeps the selected section in view and shows a glimpse of the next one where space allows. The list adjusts when you resize the window or rotate your screen.
+
 ## v1.0.12 — 27 December 2026
 
 - Rivals on all five courses can cover the inside earlier and tuck into your slipstream after you pass. If their first attempt stalls, they can drop back for another run.
