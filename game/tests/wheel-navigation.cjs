@@ -34,7 +34,7 @@ const wheel=Object.assign(Object.create(Wheel.prototype),{panel,el:id=>panel.que
 const controls=Object.assign(Object.create(Controls.prototype),{wheel,content:{},tabButtons:[outer],tab:0,chime(){}});
 const move=(x,y,expected)=>{controls.move(x,y);assert.equal(doc.activeElement,expected)};
 wheel.render();
-assert.deepEqual(tabs.map(t=>t.disabled),[false,true,true,true]);
+assert.deepEqual(tabs.map(t=>t.disabled),[false,true,true,false]);
 wheel.config={buttons:Array(15).fill(-1)};
 wheel.render();
 tabs.forEach((b,i)=>b.onclick=()=>{wheel.tab=i;tabs.forEach(t=>t.active=t===b)});

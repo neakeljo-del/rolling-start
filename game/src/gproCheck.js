@@ -1,0 +1,161 @@
+
+'use strict';
+const ids=[0xc272,0xc268];
+const matches=d=>d.vendorId===0x046d&&ids.includes(d.productId);
+const hex=(n,len=4)=>'0x'+n.toString(16).padStart(len,'0');
+function describe(c){
+  const reports=[];
+  for(const type of ['input','output','feature']){
+    for(const r of c[type+'Reports']||[]){
+      const bits=r.items.reduce((n,i)=>n+i.reportSize*i.reportCount,0);
+      reports.push({type,id:hex(r.reportId,2),payloadBits:bits,bytesWithId:Math.ceil(bits/8)+(r.reportId?1:0)});
+    }
+  }
+  return {usagePage:hex(c.usagePage),usage:hex(c.usage),reports,children:(c.children||[]).map(describe)};
+}
+function inspect(d){
+  if(!matches(d))throw Error('Unexpected device');
+  const collections=d.collections.map(describe);
+  const flatten=c=>c.reports.concat(c.children.flatMap(flatten));
+  const reports=collections.flatMap(flatten);
+  const has=(type,id,size)=>reports.some(r=>r.type===type&&r.id===hex(id,2)&&r.payloadBits===(size-1)*8);
+  const hidpp=[16,17,18].some((id,i)=>has('output',id,[7,20,64][i]))&&
+    [16,17,18].some((id,i)=>has('input',id,[7,20,64][i]));
+  return {name:d.productName||'Unknown',vendor:hex(d.vendorId),product:hex(d.productId),
+    hidppLayout:hidpp,streamLayout:has('output',1,64),access:'Not checked',collections};
+}
+async function checkAccess(device){
+  if(!matches(device))return 'Skipped';
+  if(device.opened)return 'Already open · left unchanged';
+  try{await device.open()}catch(e){return 'Open failed · '+e.name}
+  try{await device.close();return 'Opened and closed'}catch(e){return 'Close failed · '+e.name}
+}
+export function setup(root,logo){
+  root.classList.add('procheck');
+  root.innerHTML=`
+    <div class="pc-top"><div class="pc-logo"></div><div><div class="pc-tag">Experimental</div><div class="pc-title">G PRO wheel check</div></div></div>
+    <div class="pc-intro">Check browser compatibility in native PRO mode on PC. No motor commands or setting changes.</div>
+    <button data-pc="scan" class="wprimary">Run compatibility check</button>
+    <div data-pc="status" role="status" aria-live="polite">Select your Logitech G PRO when prompted.</div>
+    <div data-pc="results" hidden>
+      <div class="pc-title" data-pc="model"></div><dl data-pc="facts"></dl>
+      <button data-pc="access">Check open access</button><button data-pc="clear">Clear results</button>
+      <div data-pc="advice"></div>
+      <div class="pc-tag">Share results · optional</div>
+      <div class="pc-intro">GitHub opens a draft with the summary below. GitHub receives it when you open the draft. Only submit if you’re happy to make it public.</div>
+      <pre data-pc="summary"></pre>
+      <button data-pc="github" class="wprimary">Report results on GitHub ↗</button>
+      <button data-pc="copy">Copy report</button><button data-pc="save">Download report</button>
+      <div data-pc="feedback" role="status" aria-live="polite"></div>
+      <details><summary>Review full JSON for copy or download</summary><pre data-pc="raw"></pre></details>
+    </div>`;
+  if(logo)root.querySelector('.pc-logo').append(logo.cloneNode(true));
+  const el=id=>root.querySelector('[data-pc="'+id+'"]');
+  const status=t=>el('status').textContent=t;
+  let devices=[],report=null,revision=0;
+  const hid=navigator.hid;
+  const reset=message=>{
+    revision++;devices=[];report=null;
+    for(const id of ['summary','feedback'])el(id).textContent='';
+    for(const id of ['github','copy','save','access','clear'])el(id).disabled=true;
+    el('results').hidden=true;el('raw').textContent='';el('facts').replaceChildren();
+    el('model').textContent=el('advice').textContent='';
+    el('scan').disabled=false;status(message);
+  };
+  reset('Select your Logitech G PRO when prompted.');
+  function render(){
+    const list=report.interfaces;
+    const rs=list.some(x=>/rs\s*50/i.test(x.name));
+    const named=list.some(x=>/\bPRO Racing Wheel\b/i.test(x.name));
+    const title=rs?'RS50 in compatibility mode':named?'Logitech G PRO detected':'G PRO USB ID · model unconfirmed';
+    el('model').textContent=title;
+    const fact=(key,value)=>{
+      const k=document.createElement('dt'),v=document.createElement('dd');
+      k.textContent=key;v.textContent=value;el('facts').append(k,v);
+    };
+    el('facts').replaceChildren();
+    fact('USB product',list[0].name+' · '+list[0].product);
+    fact('Visible interfaces',list.length);
+    const layout=key=>list.some(x=>x[key])?'Matching layout visible':'No match visible';
+    fact('HID++ reports',layout('hidppLayout'));
+    fact('64-byte stream output',layout('streamLayout'));
+    list.forEach((entry,i)=>fact('Interface '+(i+1)+' access',entry.access));
+    el('advice').textContent=rs?'This USB ID is shared. The product name identifies an RS50.':
+      'Optional access check opens and closes each interface once. It cannot verify safe torque cutoff.';
+    el('raw').textContent=JSON.stringify(report,null,2);
+    el('results').hidden=false;
+    el('access').disabled=rs||!named||list.some(x=>x.access!=='Not checked');
+    for(const id of ['github','copy','save','clear'])el(id).disabled=false;
+    const details=list.slice(0,8).map((x,i)=>'USB '+(i+1)+' · HID++ '+(x.hidppLayout?'yes':'—')+' · Stream '+(x.streamLayout?'yes':'—')+' · '+x.access);
+    if(list.length>8)details.push('Additional interfaces omitted');
+    el('summary').textContent=[title+' · '+list[0].vendor+' / '+list[0].product,
+      report.browser+' · WebHID · '+list.length+' interface(s)',...details,'Layouts only · no motor test'].join('\n');
+    el('feedback').textContent='';
+  }
+  if(!window.isSecureContext||window.top!==window||!hid?.requestDevice){
+    el('scan').disabled=true;
+    status('WebHID unavailable. Open this page directly in desktop Chrome or Edge over HTTPS or localhost.');
+    return;
+  }
+  const onDisconnect=e=>{
+    if(devices.includes(e.device))reset('Wheel disconnected. Select it again to create a fresh report.');
+  };
+  hid.addEventListener('disconnect',onDisconnect);
+  el('github').onclick=()=>{
+    if(!report)return;
+    const url=new URL('https://github.com/takJohn/rolling-start/issues/new');
+    url.searchParams.set('title','[Wheel] G PRO compatibility report');
+    url.searchParams.set('body',el('summary').textContent);
+    window.open(url.href,'_blank','noopener,noreferrer');
+    el('feedback').textContent='Review the draft on GitHub. If no tab opened, allow pop-ups or copy the report.';
+  };
+  el('copy').onclick=async()=>{
+    if(!report)return;
+    const rev=revision;
+    try{
+      await navigator.clipboard.writeText(el('raw').textContent);
+      if(rev===revision)el('feedback').textContent='JSON copied.';
+    }catch{
+      if(rev===revision)el('feedback').textContent='Clipboard unavailable. Download the report or select the JSON below.';
+    }
+  };
+  el('clear').onclick=()=>reset('Results cleared.');
+  el('scan').onclick=async()=>{
+    reset('Choose your wheel in the browser prompt.');
+    const rev=revision;
+    el('scan').disabled=true;
+    try{
+      const selected=await hid.requestDevice({filters:ids.map(productId=>({vendorId:0x046d,productId}))});
+      if(rev!==revision)return;
+      if(!selected.length)return reset('No wheel selected. Check native PRO mode and USB connection if the list is empty.');
+      if(selected.some(d=>!matches(d)||d.productId!==selected[0].productId))return reset('Unexpected device selection. No interfaces opened.');
+      devices=selected;
+      const ua=navigator.userAgent||'';
+      const browser=/Edg\//.test(ua)?'Edge':/Chrome\//.test(ua)?'Chromium family':'Other browser';
+      report={browser,schema:'rolling-start-gpro-1',motorCommands:0,interfaces:devices.map(inspect)};
+      render();status('Scan complete. No interfaces opened. Force feedback remains off in this tool.');
+    }catch(e){reset('Scan unavailable ('+e.name+'). Check browser permissions and try again.')}
+    finally{el('scan').disabled=false}
+  };
+  el('access').onclick=async()=>{
+    const rev=revision;
+    for(const id of ['scan','access','save','copy','github'])el(id).disabled=true;
+    status('Checking open access without sending reports…');
+    for(let i=0;i<devices.length;i++){
+      const result=await checkAccess(devices[i]);
+      if(rev!==revision)return;
+      report.interfaces[i].access=result;
+      if(result.startsWith('Close failed'))break;
+    }
+    render();el('scan').disabled=false;
+    status(report.interfaces.some(x=>x.access.startsWith('Close failed'))?
+      'An interface could not be closed. Close this tab before using the wheel.':'Access check complete. Review the results below.');
+  };
+  el('save').onclick=()=>{
+    if(!report)return;
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([el('raw').textContent],{type:'application/json'}));
+    a.download='Rolling-Start-G-PRO.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  };
+  return ()=>{revision++;hid.removeEventListener('disconnect',onDisconnect);devices=[];report=null};
+}

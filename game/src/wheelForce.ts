@@ -4,7 +4,7 @@
 type Report={reportId:number,items:{reportCount:number,reportSize:number}[]};
 export interface Base {
   vendorId:number; productId:number;
-  collections:{outputReports:Report[],featureReports:Report[]}[];
+  collections:{inputReports?:Report[],outputReports:Report[],featureReports:Report[]}[];
   open():Promise<void>; close():Promise<void>;
   sendReport(id:number,data:Uint8Array):Promise<void>;
   sendFeatureReport(id:number,data:Uint8Array):Promise<void>;
@@ -28,7 +28,7 @@ export async function chooseBase(){
   return base;
 }
 export class Force {
-  private slot=0;
+  protected slot=0;
   private pending=false;
   private running=false;
   private serial=0;
@@ -50,16 +50,20 @@ export class Force {
     await this.write(1,this.slot,1,75,0,0,0,0,0,0,0,255,0,3,0x28,0x23,0,0);
     await this.write(5,this.slot,0,0);
   }
+  protected setLevel(n:number){return this.write(5,this.slot,n&255,n>>8)}
+  protected start(){return this.write(10,this.slot,1,1)}
+  protected halt(){return this.write(10,this.slot,3,0)}
+  protected release(){return this.write(11,this.slot)}
   private async pulse(amount:number){
     if(!this.slot||this.pending||this.closed||!Number.isFinite(amount))return false;
     const ticket=this.serial;
     this.pending=true;
     try{
       const n=Math.round(32767*Math.min(.08,Math.max(-.08,amount)));
-      await this.write(5,this.slot,n&255,n>>8);
+      await this.setLevel(n);
       if(ticket!==this.serial)return false;
       this.running=true;
-      await this.write(10,this.slot,1,1);
+      await this.start();
       return ticket===this.serial;
     }catch{if(!this.closed)this.fault();return false}
     finally{this.pending=false}
@@ -71,12 +75,12 @@ export class Force {
     this.previous=this.kick=0;
     if(!this.running)return;
     this.running=false;
-    void this.write(10,this.slot,3,0).catch(()=>{if(!this.closed)this.fault()});
+    void this.halt().catch(()=>{if(!this.closed)this.fault()});
   }
   async close(){
     this.closed=true;
     this.stop();
-    if(this.slot)await this.write(11,this.slot).catch(()=>{});
+    if(this.slot)await this.release().catch(()=>{});
     await this.base.close().catch(()=>{});
   }
   drive(now:number,steer:number,speed:number,slip:number,kerb:boolean,impact:number,strength:number,texture:number){

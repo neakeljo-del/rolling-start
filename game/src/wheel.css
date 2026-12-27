@@ -62,3 +62,22 @@
 }
 #controls #wheel-settings button{letter-spacing:normal}
 #controls #wheel-settings #wdone{background:var(--gold);color:var(--ink)}
+#controls .procheck{margin-top:.55em;color:#d0e3ff;font:600 1em/1.42 var(--sans);text-align:left}
+.procheck .pc-top{position:relative;display:flex;align-items:center;gap:1em;padding:.95em 1em;border-bottom:3px solid var(--gold);background:linear-gradient(116deg,#083875 0 34%,#0a2a60 34% 35%,#103065 35% 80%,#154382);overflow:hidden}
+.procheck .pc-top:after{content:"";position:absolute;right:-8px;bottom:0;width:17%;height:100%;background:repeating-conic-gradient(#fff2 0 25%,transparent 0 50%) 0/24px 24px;transform:skew(-18deg);mask-image:linear-gradient(90deg,transparent,#000)}
+.procheck .pc-logo{width:30%;flex:none;transform:rotate(-3deg)}
+.procheck .pc-logo svg{width:100%;display:block}
+.procheck .pc-title{color:white;font:italic 900 1.36em/1.15 var(--display);letter-spacing:.025em;text-transform:uppercase;position:relative;z-index:1}
+.procheck .pc-tag{font-size:.76em;color:var(--gold);letter-spacing:.14em;text-transform:uppercase;margin-bottom:.28em}
+.procheck :is(.pc-intro,[data-pc=advice]){margin:.7em 0}
+.procheck [data-pc=status],.procheck [data-pc=feedback]{color:var(--ice);margin:.5em 0;font-size:.93em}
+.procheck [data-pc=results]{border-top:1px solid #4975aa;margin-top:1em;padding-top:1em}
+.procheck dl{display:grid;grid-template-columns:1fr 1.35fr;margin:.7em 0;background:#051536}
+.procheck :is(dd,dt){margin:0;padding:.43em .65em;border-bottom:1px solid #193761;overflow-wrap:anywhere}
+.procheck dd{color:#94f8dc;text-align:right}
+.procheck [data-pc=advice]{border-bottom:1px solid #4975aa;padding-bottom:1em;margin-bottom:1em;font-size:.9em}
+.procheck pre{background:#061432;border-left:3px solid var(--ice);padding:.8em;max-height:14em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;color:#d7f7ff}
+.procheck summary{cursor:pointer;color:var(--ice);padding:.5em 0}
+#controls .procheck button{white-space:normal;max-width:100%}
+#controls .procheck button:disabled{opacity:.58}
+@media(max-width:600px){.procheck .pc-top{padding:.7em;gap:.6em}.procheck .pc-title{font-size:1.15em}}

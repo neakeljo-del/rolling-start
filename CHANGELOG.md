@@ -1,5 +1,10 @@
 # Rolling Start changelog
 
+## v1.0.15 — 27 December 2026
+
+- Added optional experimental force feedback for Logitech G920 and G923 Xbox wheels in compatible PC modes. Untested on physical hardware and off by default.
+- Added a G PRO compatibility check in Controls → Wheel → Force with optional GitHub reporting, copying and JSON download. The check sends no motor commands. G PRO force feedback remains unavailable.
+
 ## v1.0.14 — 27 December 2026
 
 - New attract-mode shots across all five courses and revised end credits follow CPU drivers through drifts, steering corrections and gradual exits.
