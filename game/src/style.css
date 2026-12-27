@@ -1198,3 +1198,11 @@ body[data-audio-notice]:not(.hide-race-hud)::after{
 @media (orientation:portrait) and (max-height:600px) {
   body.touch-ui .pit-menu.mixing .pit-body {padding-block:4px}
 }
+
+#controls :is(.stick-guide,#bind-look-stick,.stick-help,.look-heading){grid-column:1/-1}
+#controls .stick-guide{display:flex;align-items:center;justify-content:center;text-align:center}
+#controls .stick-guide span{width:28%;font-weight:700;line-height:1.15}
+#controls .stick-guide strong{display:block;color:var(--gold);font:italic 900 1.4em/1.2 var(--display)}
+#controls .stick-guide svg{max-width:44%;margin:0}
+#controls .stick-help{text-align:center;color:#cce8ff;font-size:.9em}
+#controls .look-heading{margin-top:.4em;padding-top:.6em;border-top:1px solid #5477ac;color:var(--gold);text-transform:uppercase;font-size:.9em;letter-spacing:.06em}

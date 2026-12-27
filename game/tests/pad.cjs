@@ -203,3 +203,26 @@ console.log('Held remaps, focus recovery and background calibration passed.');
   driver.poll([{...device,id:'Rolling Start wheel'}]);assert.equal(driver.lookYaw,0);
   console.log('Independent right stick, focus, disconnect and wheel passed');
 }
+{
+  const prefs=new Map();
+  global.localStorage={getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v),removeItem:k=>prefs.delete(k)};
+  const d={...pad,id:'Xbox Wireless Controller',axes:[.6,0,0,0],
+    buttons:buttons.map(()=>({value:0,pressed:false}))};
+  const driver=new lib.RacePad();
+  driver.poll([d]);const steer=driver.steer;
+  for(const [i,n] of [14,15,13,12].entries())assert(driver.bindLook(i,n));
+  assert(!driver.bindLook(0,7));
+  const press=(n,v)=>{d.buttons[n]={value:v,pressed:!!v};driver.poll([d])};
+  press(14,1);assert.equal(driver.lookYaw,-Math.PI/2);assert.equal(driver.steer,steer);assert(driver.pressed(14));
+  press(13,1);assert.equal(driver.lookYaw,-Math.PI*.75);
+  press(14,0);assert.equal(driver.lookYaw,Math.PI);press(13,0);assert.equal(driver.lookYaw,0);
+  d.axes=[.6,0,1,0];press(12,1);assert.equal(driver.lookYaw,0);press(12,0);assert.equal(driver.lookYaw,Math.PI/2);
+  driver.cycleLookStick();driver.poll([d]);assert.equal(driver.steer,1);assert(driver.lookYaw>0);
+  driver.cycleLookStick();driver.poll([d]);assert.equal(driver.steer,steer);assert.equal(driver.lookYaw,0);
+  const next=new lib.RacePad();next.poll([d]);assert.equal(next.lookStick,'Off');assert.deepEqual(next.lookButtons,[14,15,13,12]);
+  next.poll([{...d,id:'DualSense'}]);assert.equal(next.lookStick,'Right');assert.equal(next.lookButtons[0],-1);
+  next.poll([d]);assert(next.bindLook(0,14));assert.equal(next.lookButtons[0],-1);
+  next.reset();assert(next.lookButtons.every(i=>i===-1));assert.equal(next.lookStick,'Right');
+  delete global.localStorage;
+  console.log('Directional glances, simultaneous steering, swaps, profiles and reset passed.');
+}

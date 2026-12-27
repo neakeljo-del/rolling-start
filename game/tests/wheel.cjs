@@ -68,3 +68,36 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   assert.equal(await u.test(),false);assert.equal(failures,1);
   console.log('Wheel calibration, combined pedals, response, capped finite effects, cancellation and USB errors passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Button-backed wheel D-pads can serve two contexts without moving the rim.
+{
+  const {assignButton}=load('wheelInput');
+  const {RacePad}=load('pad');
+  const device={id:'Test wheel',connected:true,index:0,axes:[0,.42],
+    buttons:Array.from({length:16},()=>({pressed:false,value:0}))};
+  const config={...c,buttons:actions.map(()=>-1)};
+  const legacy={...config,buttons:config.buttons.slice(0,11)};
+  assert(valid(device,legacy));
+  const driver=new RacePad();
+  const poll=()=>driver.poll([mapped(device,config)]);
+  poll();
+  const baseline=[driver.steer,driver.gas,driver.brake];
+  assert(baseline[0]>0);
+  for(const [action,menu,button,yaw] of [[11,9,14,-Math.PI/2],[12,10,15,Math.PI/2],[13,8,13,Math.PI],[14,7,12,0]]){
+    assert(assignButton(device,config,menu,button));
+    assert(assignButton(device,config,action,button));
+    device.buttons[button]={pressed:true,value:1};
+    poll();assert(driver.pressed(button));assert.equal(driver.lookYaw,yaw);
+    poll();assert.equal(driver.lookYaw,yaw);
+    assert.deepEqual([driver.steer,driver.gas,driver.brake],baseline);
+    device.buttons[button]={pressed:false,value:0};poll();assert.equal(driver.lookYaw,0);
+  }
+  assert(!assignButton(device,config,4,14));
+  assert(assignButton(device,config,4,3));
+  assert(!assignButton(device,config,11,3));
+  assert(!assignButton(device,{...config,gas:{i:4,rest:0,end:1}},11,2));
+  assert(assignButton(device,config,11,14));
+  assert.equal(config.buttons[11],-1);assert.equal(config.buttons[9],14);
+  assert(valid(device,JSON.parse(JSON.stringify(config))));
+  console.log('Wheel glances, shared menu D-pad, pedal isolation and legacy profiles passed.');
+}

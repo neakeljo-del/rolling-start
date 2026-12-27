@@ -1,5 +1,5 @@
-export const actions=['Select','Back / Look back','Retry','Camera','Shift down','Shift up','Pause','Up','Down','Left','Right'];
-const slots=[0,1,2,3,4,5,9,12,13,14,15];
+export const actions=['Select','Back / Look back','Retry','Camera','Shift down','Shift up','Pause','Menu up','Menu down','Menu left','Menu right','Look left','Look right','Look behind','Look forward'];
+const slots=[0,1,2,3,4,5,9,12,13,14,15,17,18,19,20];
 export const defaults={dead:2,curve:100,lock:100,gasDead:3,gasMax:100,brakeDead:3,brakeMax:100,strength:2,texture:50};
 export type Tune=typeof defaults;
 type Range={i:number,rest:number,end:number};
@@ -28,11 +28,30 @@ export function valid(p:Gamepad,c:Profile){
     (c.left.end-c.left.rest)*(c.right.end-c.right.rest)<0&&
     c.gas.i!==c.left.i&&c.brake.i!==c.left.i&&
     (c.gas.i!==c.brake.i||(c.gas.end-c.gas.rest)*(c.brake.end-c.brake.rest)<0)&&
-    c.buttons.length===slots.length&&c.buttons.every(i=>Number.isInteger(i)&&i>=-1&&i<p.buttons.length)&&
+    (c.buttons.length===11||c.buttons.length===slots.length)&&c.buttons.every(i=>Number.isInteger(i)&&i>=-1&&i<p.buttons.length)&&
     Object.keys(defaults).every(k=>Number.isFinite(c.tune[k as keyof Tune]))&&
     c.tune.strength>=0&&c.tune.strength<=8&&c.tune.texture>=0&&c.tune.texture<=100&&
     c.tune.dead>=0&&c.tune.lock>c.tune.dead&&c.tune.curve>0&&
     c.tune.gasMax>c.tune.gasDead&&c.tune.brakeMax>c.tune.brakeDead;
+}
+// Camera directions may share menu arrows, but never a driving control.
+export function assignButton(p:Gamepad,c:Profile,action:number,button:number){
+  const buttons=c.buttons;
+  if([c.gas,c.brake].some(r=>r.i===p.axes.length+button))return false;
+  const camera=action>=11,menu=action>=7&&!camera;
+  const previous=buttons[action];
+  if(camera&&previous===button){buttons[action]=-1;return true}
+  if(action<7&&buttons.indexOf(button,11)>=0)return false;
+  const conflict=buttons.findIndex((v,i)=>v===button&&
+    !(camera&&i>=7&&i<11)&&!(menu&&i>=11));
+  if(conflict>=0){
+    if((conflict>=11)!==camera)return false;
+    // Keep a shared D-pad direction out of the driving slots after a swap.
+    if(!camera&&conflict<7&&previous>=0&&buttons.indexOf(previous,11)>=0)return false;
+    buttons[conflict]=previous;
+  }
+  buttons[action]=button;
+  return true;
 }
 export function response(v:number,t:Tune){
   return Math.sign(v)*Math.pow(clamp((Math.abs(v)*100-t.dead)/(t.lock-t.dead)),100/t.curve);
@@ -49,7 +68,7 @@ export function read(p:Gamepad,c:Profile){
 // to menu navigation as a second stick, or duplicate a real device's rumble.
 export function mapped(p:Gamepad,c:Profile){
   const {steer,gas,brake}=read(p,c);
-  const buttons=Array.from({length:17},(_,i)=>{
+  const buttons=Array.from({length:21},(_,i)=>{
     const value=i===7?gas:i===6?brake:p.buttons[c.buttons[slots.indexOf(i)]]?.value??0;
     return {value,pressed:value>.5,touched:value>0};
   });

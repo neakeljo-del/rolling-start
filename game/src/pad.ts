@@ -89,6 +89,27 @@ function readBindings(key:string, pad:Gamepad): Binding[] | undefined {
 export class RacePad {
   // Signed angle from forward. Raw devices may use these axes for pedals.
   lookYaw = 0;
+  lookButtons=[-1,-1,-1,-1]; // left, right, behind, forward
+  lookStick:'Right'|'Left'|'Off'='Right';
+  dualStick=false;
+  buttonDown=-1;
+  cycleLookStick(){
+    this.lookStick=this.lookStick==='Right'?'Left':this.lookStick==='Left'?'Off':'Right';
+    this.store();
+  }
+  bindLook(index:number,button:number){
+    if(button<0||index<0||index>=4||this.wheel||this.fallback||
+       steps.some(([slot])=>slot===button))return false;
+    const old=this.lookButtons.indexOf(button);
+    if(old>=0)this.lookButtons[old]=this.lookButtons[index];
+    this.lookButtons[index]=old===index?-1:button;
+    this.store();
+    return true;
+  }
+  lookLabel(index:number){
+    const button=this.lookButtons[index];
+    return button<0?'—':({8:'View',10:'LS',11:'RS',12:'D-pad ↑',13:'D-pad ↓',14:'D-pad ←',15:'D-pad →'} as Record<number,string>)[button]??'B'+(button+1);
+  }
   steer = 0;
   gas = 0;
   brake = 0;
@@ -114,10 +135,12 @@ export class RacePad {
   private store(){
     this.refreshLabels();
     try {
-      localStorage.setItem(this.prefsKey, JSON.stringify({order:this.order,sensitivity:this.sensitivity,deadzone:this.deadzone,vibration:this.vibration}));
+      localStorage.setItem(this.prefsKey, JSON.stringify({lookStick:this.lookStick,lookButtons:this.lookButtons,order:this.order,sensitivity:this.sensitivity,deadzone:this.deadzone,vibration:this.vibration}));
     } catch { /* Session only */ }
   }
-  private load(){
+  private load(buttonCount:number){
+    this.lookButtons.fill(-1);
+    this.lookStick='Right';
     this.order=steps.map((_,i)=>i);
     this.deadzone=9.5;
     this.sensitivity=100;
@@ -126,6 +149,10 @@ export class RacePad {
       const cfg=JSON.parse(localStorage.getItem(this.prefsKey)??'null');
       if(cfg && Array.isArray(cfg.order) && cfg.order.length===steps.length &&
           this.order.every(i=>cfg.order.includes(i)))this.order=cfg.order;
+      if(!this.fallback&&Array.isArray(cfg?.lookButtons)&&cfg.lookButtons.length===4&&
+        cfg.lookButtons.every((v:number,i:number)=>v===-1||(Number.isInteger(v)&&v>=0&&v<buttonCount&&
+          !steps.some(([slot])=>slot===v)&&cfg.lookButtons.indexOf(v)===i)))this.lookButtons=cfg.lookButtons;
+      if(this.dualStick&&(cfg?.lookStick==='Left'||cfg?.lookStick==='Off'))this.lookStick=cfg.lookStick;
       if(typeof cfg?.vibration==='boolean')this.vibration=cfg.vibration;
       if(Number.isFinite(cfg?.deadzone) && cfg.deadzone>=0 && cfg.deadzone<=40)this.deadzone=cfg.deadzone;
       if(Number.isFinite(cfg?.sensitivity) && cfg.sensitivity>=50 && cfg.sensitivity<=150)this.sensitivity=cfg.sensitivity;
@@ -152,6 +179,7 @@ export class RacePad {
     this.save();
     this.order=steps.map((_,i)=>i);
     this.deadzone=9.5; this.sensitivity=100; this.vibration=true;
+    this.lookStick='Right';this.lookButtons.fill(-1);
     this.store();
   }
   calibrationPrompt(){return this.setup?.prompt(promptsFor(this.deviceId))}
@@ -199,13 +227,15 @@ export class RacePad {
       if (pad) {
         this.storageKey = JSON.stringify([fallback?'rolling-start-pad-v1':'rolling-start-standard-v1',id,pad.axes.length,pad.buttons.length]);
         if(fallback)this.bindings = readBindings(this.storageKey,pad);
+        this.dualStick=!this.wheel&&!fallback&&pad.axes.length>=4;
         if(this.wheel){
           this.order=steps.map((_,i)=>i);
           this.labels={...prompts.generic,gas:'Gas',brake:'Brake',down:'Shift down',up:'Shift up',confirm:'Select',back:'Back',pause:'Pause'};
           this.vibration=false;
-        }else this.load();
+        }else this.load(pad.buttons.length);
       } else this.labels = prompts.generic;
     }
+    this.buttonDown=-1;
     this.tabDirection = 0;
     this.lookYaw = this.steer = this.gas = this.brake = this.edges = 0;
     if (!pad) {
@@ -238,16 +268,19 @@ export class RacePad {
     this.tabDirection=Number(!!(tapped & 32) && this.tabAvailable(5))-Number(!!(tapped & 16) && this.tabAvailable(4));
     this.bumpers=bumpers;
     if (!this.bindings) for(let i=12;i<16;i++) if(pad.buttons[i]?.pressed)down |= 1<<i;
-    const axis = pad.axes[0] ?? 0;
+    const swap=this.dualStick&&this.lookStick==='Left';
+    const axis = pad.axes[swap?2:0] ?? 0;
     const dead=this.deadzone/100;
     const travel=Math.min(1,Math.max(0,(Math.abs(axis)-dead)/(1-dead)));
     const x=Math.pow(travel,100/this.sensitivity);
-    const direction = Number(!!(down & (1<<15))) - Number(!!(down & (1<<14)));
+    // Physical arrows remain menu inputs even if assigned to glances.
+    const direction = Number(!!(down & (1<<15))&&!this.lookButtons.includes(15))
+      - Number(!!(down & (1<<14))&&!this.lookButtons.includes(14));
     this.steer = this.wheel ? axis : direction || Math.sign(axis) * x * (.65 + .35 * x);
     // Turning the rim or pressing a pedal during setup must not change tabs.
     if(!wheelPreview){
-      if (axis < -.6) down |= 1<<14;
-      if (axis > .6) down |= 1<<15;
+      if (pad.axes[0] < -.6) down |= 1<<14;
+      if (pad.axes[0] > .6) down |= 1<<15;
       if ((pad.axes[1] ?? 0) < -.6) down |= 1<<12;
       if ((pad.axes[1] ?? 0) > .6) down |= 1<<13;
     }
@@ -257,9 +290,16 @@ export class RacePad {
       this.tabDirection=this.edges=this.steer=this.gas=this.brake=0;
       return pad;
     }
-    if(this.wheel)return pad;
-    if (pad.mapping === 'standard' && pad.axes.length >= 4) {
-      const x=pad.axes[2], y=pad.axes[3];
+    this.buttonDown=pad.buttons.findIndex(b=>b.pressed||b.value>.5);
+    const look=(i:number)=>{
+      const button=pad.buttons[this.wheel?17+i:this.lookButtons[i]];
+      return Number(!!button&&(button.pressed||button.value>.5));
+    };
+    const left=look(0),right=look(1),behind=look(2),forward=look(3);
+    if(left||right||behind||forward){
+      if(left!==right||behind!==forward)this.lookYaw=Math.atan2(right-left,forward-behind);
+    }else if(this.dualStick&&this.lookStick!=='Off'){
+      const x=pad.axes[swap?0:2], y=pad.axes[swap?1:3];
       const strength=Math.min(1,Math.max(0,(Math.hypot(x,y)-.18)/.72));
       if(strength>0){
         const angle=Math.atan2(x,-y);
@@ -268,6 +308,7 @@ export class RacePad {
         this.lookYaw=angle*gain+Math.sign(angle)*(1-gain)*Math.PI*Math.max(0,Math.abs(angle)*2/Math.PI-1);
       }
     }
+    if(this.wheel)return pad;
     const pedal = (v:number) => Math.max(0, (v - .025) / .975);
     this.gas = pedal(this.gas);
     this.brake = pedal(this.brake);

@@ -5,10 +5,10 @@ import { layout, keyActions, type KeyAction, keyLabel, useLayout, bindKey, reset
 import { RacePad, PadSetup, steps, type PadPrompts } from './pad';
 import { touchLevel, cycleTouchLevel, resetTouchLevel } from './touch';
 
-function controller(keys: PadPrompts) {
+function controller(keys: PadPrompts, look?: RacePad['lookStick']) {
   const xbox = keys.family === 'xbox';
   const ps = keys.family === 'playstation';
-  return `<svg class="controller-art" viewBox="0 0 300 145" role="img" aria-label="Twin stick controller">
+  const art = `<svg class="controller-art" viewBox="0 0 300 145" role="img" aria-label="Twin stick controller">
   <g fill="#183664" stroke="#86cbff" stroke-width="2">
     <path d="M49 23L56 8Q75 0 94 10L98 20M202 20L206 10Q225 0 244 8L251 23"/>
     <path fill="#e5f1ff" d="M47 21Q70 11 103 19H197Q230 11 253 21C275 28 293 129 270 136Q253 145 221 102L202 91H98L79 102Q47 145 30 136C7 129 25 28 47 21Z"/>
@@ -25,6 +25,14 @@ function controller(keys: PadPrompts) {
     </g>` : ''}
     <path d="M87 28v9m126-9v9" stroke="#16234a" stroke-width="4" stroke-linecap="round"/>
   </g></svg>`;
+  if(!look)return art;
+  const guide=(side:'Left'|'Right')=>{
+    const steering=look==='Left'?'Right':'Left';
+    const action=look===side?'Look around':side===steering?'Steer':'Off';
+    return `<span><strong>${side==='Left'?'LS':'RS'}</strong>${action}</span>`;
+  };
+  return `<div class="stick-guide">${guide('Left')}${art}${guide('Right')}</div>`;
+
 }
 
 const padNames = ['Start / select','Back / look back','Practice / retry','Camera','Shift down','Shift up','Accelerate','Brake','Pause'];
@@ -152,6 +160,15 @@ export class Controls {
     const el=document.activeElement as HTMLElement;
     const tabIndex=this.tabButtons.indexOf(el as HTMLButtonElement);
     if(tabIndex>=0 && x){this.stepTab(x,true);return}
+    if(this.wheel.open&&x&&el.closest('#wheel-settings nav')){
+      const tabs=[...this.wheel.panel.querySelectorAll<HTMLButtonElement>('nav button:enabled')];
+      if(tabs.length>1){
+        const next=tabs[(tabs.indexOf(el as HTMLButtonElement)+x+tabs.length)%tabs.length];
+        this.chime('move');
+        next.focus();next.click();
+      }
+      return;
+    }
     if(this.wheel.open&&el instanceof HTMLSelectElement&&x){
       const index=el.selectedIndex+x;
       if(index>=0&&index<el.options.length){el.selectedIndex=index;el.dispatchEvent(new Event('change'))}
@@ -170,7 +187,8 @@ export class Controls {
     const panel=this.wheel.open?this.wheel.panel:this.body;
     for(const item of panel.querySelectorAll<HTMLElement>('button:enabled:not([hidden]),input,select')){
       const cell=item.closest('label,.presets')??item;
-      const nextTop=cell.getBoundingClientRect().top;
+      // Compare rows in layout order even after a long list scrolls behind its tabs.
+      const nextTop=cell.getBoundingClientRect().top+(cell.closest('#wbody')?.scrollTop??0);
       if(Math.abs(nextTop-top)>1)rows.push([]);
       rows[rows.length-1].push(item);
       top=nextTop;
@@ -181,7 +199,8 @@ export class Controls {
     const column=Math.max(0,rows[current].indexOf(el));
     const target=rows[current+y];
     if(!target)return;
-    const next=target[y?Math.min(column,target.length-1):column+x];
+    const next=(y&&target.find(item=>item.matches('#wheel-settings nav [aria-pressed=true]')))
+      ||target[y?Math.min(column,target.length-1):column+x];
     if(next){
       this.chime('move');
       next.focus({preventScroll:true});
@@ -244,7 +263,19 @@ export class Controls {
         group.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>this.cyclePreset(i?1:-1));
         this.body.append(group);
       } else {
-        this.body.innerHTML=controller(this.pad.labels);
+        const stick=this.pad.dualStick?this.pad.lookStick:undefined;
+        this.body.innerHTML=controller(this.pad.labels,stick);
+        if(stick){
+          const value=stick==='Off'?'Off':stick==='Right'?'RS · Right stick':'LS · Left stick';
+          row('look-stick','360° look around',value,()=>{
+            this.pad.cycleLookStick();this.update();
+          });
+          const hint=document.createElement('small');
+          hint.className='stick-help';
+          hint.textContent=stick==='Off'?'Use the camera buttons below or select a stick.':
+            'Move the stick to look around. Release to centre.';
+          this.body.append(hint);
+        }
         for(const field of ['sensitivity','deadzone'] as const){
           const label=document.createElement('label');
           label.textContent=field==='sensitivity'?'Steering sensitivity':'Stick deadzone';
@@ -274,20 +305,29 @@ export class Controls {
         const button=row(String(action),name,selected?'…':key,()=>{
           this.capture=selected?undefined:action; this.waiting=true;this.render();
         });
-        if(isPad&&!selected)setButton(button.querySelector('kbd')!,key);
+        if(isPad&&!selected&&typeof action==='number'&&action<steps.length)setButton(button.querySelector('kbd')!,key);
         button.classList.toggle('listening',selected);
       };
       if(isPad){
         steps.forEach(([,key],i)=>bind(i,padNames[i],this.pad.labels[key]));
+        if(!this.pad.fallback){
+          const heading=document.createElement('strong');
+          heading.className='look-heading';
+          heading.textContent='Optional camera buttons';
+          this.body.append(heading);
+          ['Look left','Look right','Look behind','Look forward'].forEach((name,i)=>
+            bind(steps.length+i,name,this.pad.lookLabel(i)));
+        }
         if(this.pad.fallback)row('raw','Calibrate controller','Start',()=>{
           this.capture=undefined;this.calibrating=true;this.pad.setup=new PadSetup();this.render();
         });
       }else for(const k of Object.keys(keyActions) as KeyAction[]){
         const v=layout[k];bind(k,keyActions[k],keyLabel(typeof v==='string'?v:v[0]));
       }
-      this.message.textContent=this.capture!==undefined?
+      const lookCapture=typeof this.capture==='number'&&this.capture>=steps.length;
+      this.message.textContent=lookCapture?'Press a D-pad direction or spare button. Repeat the same binding to clear it. Back cancels.':this.capture!==undefined?
         (isPad?'Press a button or trigger. Move left to cancel.':'Press a new key. Esc cancels.')+' Used bindings swap.':
-        isPad?'Select an action to swap buttons. Steer with the left stick. Look around with the right stick and release to centre. Hold brake in Automatic or shift below 1st in Manual to reverse.':
+        isPad?'Steer with the '+(this.pad.lookStick==='Left'?'right':'left')+' stick. Hold brake in Automatic or shift below 1st in Manual to reverse.':
         'Select an action to customise. Enter starts a race. Esc pauses.';
       if(!isPad && this.capture===undefined){
         const guide=document.createElement('small');
@@ -312,6 +352,15 @@ export class Controls {
     if(this.wheel.capturing||(this.wheel.open&&p.fallback))return;
     if(!p.connected||!document.hasFocus()||document.hidden)return;
     if(typeof this.capture==='number'){
+      if(this.capture>=steps.length){
+        if(this.waiting){this.waiting=p.buttonDown>=0;return}
+        if(p.pressed(1)||p.pressed(9)){this.back();return}
+        if(p.buttonDown>=0){
+          if(p.bindLook(this.capture-steps.length,p.buttonDown)){this.chime('select');this.update()}
+          else {this.waiting=true;this.message.textContent='Already assigned. Try a D-pad direction or spare button.'}
+        }
+        return;
+      }
       if(this.waiting){this.waiting=steps.some(([slot])=>p.held(slot));return}
       if(p.pressed(14)||p.pressed(15)){this.back();return}
       const source=steps.findIndex(([slot])=>p.pressed(slot));

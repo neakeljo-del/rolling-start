@@ -1,4 +1,4 @@
-import {actions,capture,defaults,identity,mapped,read,response,sample,valid,type Profile,type Tune} from './wheelInput';
+import {actions,assignButton,capture,defaults,identity,mapped,read,response,sample,valid,type Profile,type Tune} from './wheelInput';
 import {Force,chooseBase,hid} from './wheelForce';
 
 const steps=['Centre the wheel and release both pedals','Hold the wheel at full left lock','Hold the wheel at full right lock','Centre the wheel and fully press the accelerator','Release the accelerator and fully press the brake'];
@@ -110,7 +110,10 @@ export class Wheel {
       this.selector.value=String(p.index);
       try{
         const profile=this.memory.get(identity(p))??JSON.parse(localStorage.getItem(key+identity(p))??'null');
-        if(profile&&valid(p,profile))this.config=profile;
+        if(profile&&valid(p,profile)){
+          while(profile.buttons.length<actions.length)profile.buttons.push(-1);
+          this.config=profile;
+        }
       }catch{}
     }
     if(this.open)this.render();
@@ -139,10 +142,10 @@ export class Wheel {
         const i=p.buttons.findIndex(b=>b.pressed);
         if(i<0)this.released=true;
         else if(this.released){
-          const buttons=this.config.buttons;
-          const old=buttons.indexOf(i);
-          if(old>=0)buttons[old]=buttons[this.binding];
-          buttons[this.binding]=i;this.binding=-1;this.save();this.render();
+          this.released=false;
+          if(assignButton(p,this.config,this.binding,i)){
+            this.binding=-1;this.save();this.render();
+          }else this.note('Button already used for driving. Choose a spare button or menu direction.');
         }
       }
       this.preview();
@@ -186,7 +189,12 @@ export class Wheel {
     this.ranges.push(r);
     if(this.ranges.length===4){
       const [left,right,gas,brake]=this.ranges;
-      const profile={left,right,gas,brake,buttons:this.config?.buttons??actions.map(()=>-1),tune:this.config?.tune??{...defaults}};
+      // Recalibration can turn a previously assigned camera button into a pedal.
+      const buttons=this.config?.buttons.map((button,i)=>{
+        const input=p.axes.length+button;
+        return i>=11&&button>=0&&(input===gas.i||input===brake.i)?-1:button;
+      })??actions.map(()=>-1);
+      const profile={left,right,gas,brake,buttons,tune:this.config?.tune??{...defaults}};
       if(!valid(p,profile)){this.cancel();this.render();this.note('Invalid range. Please recalibrate.');return}
       this.config=profile;this.enabled=identity(p);this.save();this.cancel();this.tab=0;
     }
@@ -215,7 +223,14 @@ export class Wheel {
     const p=this.selected,c=this.config;
     this.el('signal').textContent=this.active?(this.armed?'● Force on':'● Active'):p?'Detected':'Offline';
     this.el('off').hidden=!this.active;
-    this.panel.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===this.tab)));
+    const tabs=this.panel.querySelectorAll<HTMLButtonElement>('nav button');
+    tabs.forEach((b,i)=>{
+      b.disabled=i>0&&!c;
+      b.setAttribute('aria-pressed',String(i===this.tab));
+    });
+    const focused=this.body.contains(document.activeElement)?document.activeElement:null;
+    const index=focused?[...this.body.querySelectorAll('button,input')].indexOf(focused):-1;
+    const scroll=this.tab===2&&this.body.querySelector('.wbind')?this.body.scrollTop:0;
     this.body.replaceChildren();this.body.scrollTop=0;
     this.note(this.temporary?'Settings are temporary.':this.active?(this.armed?'Feedback on. Press F8 to disconnect.':'Wheel settings saved in this browser.'):'Use the keyboard or mouse to set up your wheel.');
     if(!p){
@@ -223,7 +238,7 @@ export class Wheel {
       return;
     }
     if(!this.tab||!c){
-      if(this.tab&&!c)this.note('Calibrate in Setup to unlock the other settings.');
+      if(!c)this.note('Calibrate in Setup to unlock the other settings.');
       if(this.rest){
         const n=this.ranges.length+1;
         this.body.innerHTML='<small>CALIBRATION　'+(n+1)+' / 5</small><progress max="5" value="'+(n+1)+'"></progress><h3>'+steps[n]+'</h3><p>Keep it there while you capture the position.</p>';
@@ -233,7 +248,7 @@ export class Wheel {
         this.body.innerHTML='<h3>'+(c?'Check your inputs':'Calibrate your wheel')+'</h3><p>'+(c?'Check that the wheel centres at 0% and both pedals reach 100%. Adjust travel under Response and assign your paddles under Buttons.':'Centre the wheel and release both pedals, then capture each position in turn. Use one device for the wheel and both pedals.')+'</p>';
         if(c&&!this.active)this.button('Use saved setup',()=>{this.enabled=identity(p);this.save();this.render()},true);
         this.button(c?'Recalibrate':'Capture centre · 1 / 5',()=>{this.disconnect();this.calibrate()},!c);
-        if(c)this.button('Tune response',()=>{this.tab=1;this.render()},this.active);
+        if(c)this.button('Tune response',()=>{tabs[1].focus();tabs[1].click()},this.active);
       }
     }else if(this.tab===1){
       this.body.innerHTML='<h3>Steering response</h3><svg class="wcurve" preserveAspectRatio="none" viewBox="-4 -4 208 88" aria-label="Steering input versus output"><path d="M0 80L200 0" stroke="#7894b9" stroke-dasharray="4 4"/><polyline fill="none" stroke="#72e8ff" stroke-width="2" vector-effect="non-scaling-stroke"/><circle r="3" fill="#ffdf14"/></svg><p>Higher sensitivity turns in faster. Lower full lock to use less wheel travel.</p>';
@@ -248,14 +263,21 @@ export class Wheel {
       this.sliders(3,7);
       this.button('Reset response',()=>{Object.assign(c.tune,defaults,{strength:c.tune.strength,texture:c.tune.texture});this.save();this.render()});
     }else if(this.tab===2){
-      this.body.innerHTML='<h3>Wheel buttons</h3><p>Select an action, then press a wheel button. Existing assignments swap.</p>';
+      this.body.innerHTML='<h3>Wheel buttons</h3><p>Select an action and press a button. Look controls can share menu directions. Bind the same look button again to clear it.</p>';
       actions.forEach((a,i)=>{
         const b=this.button(a,()=>{this.binding=this.binding===i?-1:i;this.released=false;this.render()},this.binding===i);
         b.classList.add('wbind');
         b.append(Object.assign(document.createElement('b'),{textContent:this.binding===i?'Listening…':c.buttons[i]<0?'—':'B'+(c.buttons[i]+1)}));
       });
       this.button('Clear buttons',()=>{c.buttons.fill(-1);this.cancel();this.save();this.render()});
+      this.body.scrollTop=scroll;
     }else this.forcePanel(p);
+    if(index>=0&&!this.rest){
+      const items=this.body.querySelectorAll<HTMLElement>('button,input');
+      const next=items[index]??tabs[this.tab];
+      next.focus({preventScroll:true});
+      next.scrollIntoView({block:'nearest'});
+    }
   }
   private forcePanel(p:Gamepad){
     const f=this.force;
