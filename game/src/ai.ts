@@ -116,6 +116,10 @@ export class AIPackManager {
   private readonly count = GRID.length;
   private readonly aisle=new Int8Array(this.count);
   private readonly hallBank=new Int8Array(this.count);
+  // A rival remembers a lost position until the immediate chance to reply ends.
+  private readonly battles = Array.from({length:this.count},()=>({
+    alongside:false, reply:0, side:0, line:0, lock:0, retried:false
+  }));
   private readonly passSide = new Int8Array(this.count);
   // Steering corrections have their own response time. The wheels lead
   // the resulting change in body angle, including on the way out.
@@ -178,6 +182,10 @@ export class AIPackManager {
     this.mistakeTime = 0;
     this.wallStrike = null;
     this.passSide.fill(0);
+    for (const b of this.battles) {
+      b.alongside=b.retried=false;
+      b.reply=b.side=b.line=b.lock=0;
+    }
     this.tow.fill(0);
     for (const slide of this.slides)
       slide.steer=slide.yawRate=slide.trim=slide.next=slide.step=0;
@@ -313,6 +321,9 @@ export class AIPackManager {
       const approach = this.lateralSpeed[i], beforeDrive = car.speed;
       const tumbling = car.crash.flying || this.spinTime[i]>0;
       if (tumbling || i === this.skid) {
+        const b=this.battles[i];
+        b.alongside=b.retried=false;
+        b.reply=b.side=b.lock=0;
         this.tow[i] = 0;
         car.lineSlip = car.slip = car.slideYaw = 0;
         this.slowing[i] = false;
@@ -644,6 +655,27 @@ export class AIPackManager {
     // Commit once on corner entry. Aim at a fixed line, never track the
     // pursuer's steering. A negative timer is the cooldown after the move.
     const oncoming = player.wrongWay || player.turning;
+    const battle=this.battles[i];
+    const live=!oncoming && !player.crash.flying && !car.wallRecovery && !this.contactTimer[i] &&
+      player.speed>45 && car.speed>45 && Math.abs(raceGap)<45 && Math.abs(raceGap-ahead)<1;
+    battle.lock=Math.max(0,battle.lock-dt);
+    battle.reply=Math.max(0,battle.reply-dt);
+    if (!live) {
+      battle.alongside=false;
+      battle.reply=battle.side=0;
+    } else if (ahead>0 && ahead<6) {
+      battle.alongside=true;
+    } else if (ahead>8) {
+      battle.alongside=false;
+      battle.reply=battle.side=0;
+    } else if (battle.alongside && ahead< -5.5) {
+      battle.alongside=false;
+      // Let an obviously quicker car go instead of swerving after it.
+      battle.retried=false;
+      battle.reply=player.speed-car.speed<8+attack ? 5.5+.6*attack : 0;
+      battle.side=0;
+      car.defendTime=Math.min(0,car.defendTime);
+    }
     const entry = bend && car.s > bend.brake-90 && car.s < bend.brake+10;
     const canCover = car.defence >= (entry ? .5 : .7) && !oncoming && (entry || corner > .12) && car.speed > 55 && car.defendTime <= -2;
     car.defendTime = Math.max(-2, car.defendTime - dt);
@@ -666,6 +698,17 @@ export class AIPackManager {
         targetSpeed += 2 + 1.1 * opening;
       }
     }
+    // Read the next turn while there is still time for a single early cover.
+    // Commit to a point on the road, never to the pursuer's steering.
+    let cover=0;
+    if (live && player.speed-car.speed<8 && car.defence>=.5 && car.defendTime<=-2 && !battle.lock && raceGap>15 &&
+        raceGap<26+10*car.defence && player.speed>car.speed+.45 &&
+        raceGap>6+(player.speed-car.speed)*1.6 && Math.abs(player.lateral-car.lateral)<6) {
+      const bendAhead=track.sampleAt(car.s+car.speed*(.68+.42*car.defence),true).curvature;
+      if (Math.abs(bendAhead)>.003 && bendAhead*preview.curvature>=0)
+        cover=Math.sign(bendAhead);
+    }
+    if (live && battle.lock && car.defendTime>0 && !oncoming) lane=car.defendLine;
     let passing = false;
     let tow = 0;
     let safeSpeed = Infinity;
@@ -710,6 +753,7 @@ export class AIPackManager {
 
     // When alongside, hold station. Faster cars choose a passing side early.
     let trafficAhead = 0;
+    let clearDuel=true;
     let evading = false;
     // On Redrock and Harbour City, pull out before the wake locks several rows together.
     // Keep the same slipstream strength and emergency following limits.
@@ -723,6 +767,8 @@ export class AIPackManager {
       if (!hazard && other.crash.height > 1.6) continue;
       if (Math.abs(gap)<19 && Math.abs(car.lateral-other.lateral)<5.3 &&
           (Math.abs(gap)<9 || Math.abs(gap+(other.speed-car.speed)*.45)<9)) crowded=true;
+      if (live && gap> -15 && gap<24 &&
+          Math.abs(other.lateral-car.lateral)<Math.abs(player.lateral-car.lateral)+3.5) clearDuel=false;
       if (harbour && gap > 0 && gap < 38 && !hazard) {
         trafficAhead += (1-smoothstep(gap,20,38))*smoothstep(other.speed-car.speed,-4,-1);
       }
@@ -825,9 +871,13 @@ export class AIPackManager {
       // Separate the middle rows through the sweepers. Keep the correction
       // gearbox-specific and fade it out before the tightest apexes.
       const manual = player.transmission === 'MT';
+      // Fixed qualifying slots, independent of race position or player gap.
+      // The AT front three carry up to 0.65 m/s more through fast sections.
+      const openingPace = !manual && slotsBack < 3
+        ? .65 * (1 - smoothstep(car.totalDistance / track.totalLength, 1, 1.4)) : 0;
       const offset = (manual ? BAY_MANUAL_OFFSETS : BAY_OFFSETS)[slotsBack] ?? 0;
       const spread = (qualifying-22)*(manual ? .10 : .14) - (manual ? 0 : (i%4-1.5)*.46) - car.longGear*.5;
-      targetSpeed += (offset + spread * (1-smoothstep(qualifying,24,34))) * smoothstep(targetSpeed,52,74);
+      targetSpeed += (offset + openingPace + spread * (1-smoothstep(qualifying,24,34))) * smoothstep(targetSpeed,52,74);
     }
     if (track.highland) {
       const offset = (cairnManual ? CAIRN_MANUAL_OFFSETS : CAIRN_OFFSETS)[slotsBack] ?? 0;
@@ -879,7 +929,14 @@ export class AIPackManager {
     const towBonus=draftHeadroom(wake,car.gear);
     targetSpeed=Math.min(safeSpeed,targetSpeed+towBonus);
 
-    if (pressure && !occupied && !evading) {
+    if (cover && clearDuel && !passing && !evading && !occupied && !crowded) {
+      const shift=clamp(Math.min(7,limit-1)-car.lateral*cover,0,2+2.6*car.defence);
+      if (shift>.5) {
+        battle.lock=4;
+        car.defendTime=1.1+.6*car.defence;
+        lane=car.defendLine=car.lateral+cover*shift;
+      }
+    } else if (pressure && !occupied && !evading) {
       const inside = entry ? (bend.right ? track.direction : -track.direction) : Math.sign(preview.curvature);
       const shift = clamp(6 - car.lateral*inside, 0, 3*car.defence);
       if (shift > .5) {
@@ -902,6 +959,50 @@ export class AIPackManager {
       if ((lane - player.lateral) * side < room) {
         lane = player.lateral + side * room;
       }
+    }
+    // After losing a place, rebuild the tow behind a clear bumper. When
+    // the run is on, pick an open exit and hold it through the overlap.
+    let answering=false;
+    if (!clearDuel || (battle.side && !battle.reply && ahead< -6)) battle.side=0;
+    if ((battle.reply || battle.side) && clearDuel && !boxedIn && !evading && ahead<6 && Math.abs(offset)<11) {
+      const gap=-ahead;
+      // A failed run can earn a second try, but only from fully behind.
+      // A car already overlapping must keep its side, even if it loses speed.
+      if (battle.side && !battle.retried && gap>6 && gap<17 && closingPlayer<-.15 &&
+          Math.abs(offset)>2.9 && Math.abs(offset)<5.5) {
+        battle.retried=true;
+        battle.reply=Math.max(battle.reply,2.5);
+        battle.side=this.passSide[i]=0;
+      }
+      // The less distance left to move sideways, the longer a driver can draft.
+      const clearance=clamp(Math.abs(offset)-.3,0,2.7);
+      const launch=6.25+Math.max(0,closingPlayer)*(1.15+.10*attack-.14*clearance);
+      if (!battle.side && (gap>launch || (battle.retried && closingPlayer<=0 && gap>5.9)) && gap<38) {
+        const aim=player.lateral+clamp(player.lateralVel*.16,-.7,.7);
+        lane=clamp(aim,-limit,limit);
+        answering=true;
+      } else if (!battle.side && gap>5.5 && closingPlayer>.1) {
+        let side=Math.abs(offset)>1.7 ? -Math.sign(offset) :
+          Math.sign(preview.curvature) || track.direction*(i%2?1:-1);
+        if (!this.passingLaneFree(car,player,side,track,limit)) side*=-1;
+        if (this.passingLaneFree(car,player,side,track,limit)) {
+          this.passSide[i]=battle.side=side;
+          battle.line=player.lateral+side*3.8;
+        }
+      }
+      if (battle.side && (gap>6 || -offset*battle.side>0)) {
+        const side=this.passSide[i]=battle.side;
+        const room=3.6+clamp(player.lateralVel*side*.16,0,1);
+        lane=side*Math.max(battle.line*side,player.lateral*side+room);
+        answering=true;
+      }
+      if (answering) passing=true;
+    }
+    // Hold the established side when a faster player approaches from behind.
+    if (live && ahead>0 && ahead<Math.min(26,7-1.15*closingPlayer) &&
+        closingPlayer< -3 && Math.abs(offset)>1.3 && Math.abs(offset)<6 && !evading && clearDuel && !passing) {
+      const side=-Math.sign(offset);
+      if ((lane-player.lateral)*side<3.6) lane=player.lateral+side*3.6;
     }
     if (this.mistake === i) lane = car.lateral + this.mistakeSide*4;
     // Choose once on approach and again in the open court. Re-evaluating
@@ -993,7 +1094,7 @@ export class AIPackManager {
       targetSpeed -= car.lineSlip*car.lineSlip*2;
     }
     lane = clamp(lane, -limit, limit);
-    const urgency = passing ? attack : 0;
+    const urgency = answering ? .8+.2*attack : passing ? attack : 0;
     const lateralLimit = 4.6 + 1.2*urgency;
     const laneSpeed = threading ? clamp((lane-car.lateral)*4,-15,15) : evading ? clamp((lane-car.lateral)*3,-8,8) : clamp((lane - car.lateral) * (2 + .45*urgency), -lateralLimit, lateralLimit);
     this.lateralSpeed[i] = damp(this.lateralSpeed[i], laneSpeed, 6, dt);

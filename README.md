@@ -90,7 +90,7 @@ All **39 rivals** race on both Standard and Mirror. There’s **no rubber bandin
 
 **King (#1), Nova (#21) and Cobalt (#63)** are the three to beat. King sets the pace, Nova likes to drift and Cobalt is quick enough to challenge either of them. Traffic, collisions and a well-timed pass can change the finishing order.
 
-The CPU uses the same slipstream and acceleration rules as your car. Watch the mirror after an overtake. A rival tucked in behind you can use the tow to catch up, then pull alongside before the braking boards.
+The CPU uses the same slipstream and acceleration rules as your car. Watch the mirror after an overtake. A rival tucked in behind you can use the tow to catch up, then pull alongside before the braking boards. If the move stalls, they can fall back into your slipstream and try again once you’re clear.
 
 - **Drift specialists.** Sixteen drivers, including Nova, now hold their slides longer through sweeping bends. They leave more room when traffic closes in.
 - **Grip drivers** like #57 favour a planted line. **Late brakers** like #23 turn in later, so a gap on the inside can close quickly.
