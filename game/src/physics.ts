@@ -54,6 +54,8 @@ export function draftHeadroom(wake: number, gear: number) { return gear === 4 ? 
 const GEAR_MAX_SPEED = [0, 34, 54, 73];
 const GEAR_MIN_SPEED = [0, 0, 24, 44, 62];
 const GEAR_ACCEL = [0, 34, 26, 20, 14.5];
+// Low-speed torque fractions for held-gear 0–60 mph times of 0.87, 2, 4.5 and 8 s.
+const LAUNCH_PULL = [0, 1, .439, .2852, .217];
 const SHIFT_LIGHT = 8300;
 const SHIFT_MIN = 8500;
 const SHIFT_MAX = 8800;
@@ -201,9 +203,9 @@ export function wallContact(car: BarrierCar, limit: number, velocity: number, ap
   // recovery independent of impact cost and leave airborne rolls alone.
   car.speed *= 1 - loss - (car.crash.flying ? 0 : .24 * hard);
   car.wallScrub = Math.max(car.wallScrub, WALL_PULL_SECONDS * hard);
-  // Avoid stacking Harbour's tall-gear penalty on a single collision that
+  // Avoid stacking the tall-gear penalty on a single collision that
   // knocked a valid gear below its power band. CPU drivers kick down instead.
-  if (harbour && car.recoveringGear !== undefined && car.gear && !car.crash.flying &&
+  if (car.recoveringGear !== undefined && car.gear && !car.crash.flying &&
       beforeDrive >= GEAR_MIN_SPEED[car.gear] && car.speed < GEAR_MIN_SPEED[car.gear])
     car.recoveringGear = car.gear;
   return clamp(impact / 22, .18, 1);
@@ -713,8 +715,8 @@ export class PlayerCarPhysics {
         // Keep some pull for recovery, matching normal torque by the time
         // an automatic would use this gear.
         const minimum = GEAR_MIN_SPEED[this.gear];
-        const pull = track.harbour && this.gear > 2 && !this.recoveringGear
-          ? lerp(.18, 1, smoothstep(this.speed, .76 * minimum, minimum)) : 1;
+        const pull = this.speed < minimum && !this.recoveringGear
+          ? lerp(LAUNCH_PULL[this.gear], 1, smoothstep(this.speed, .76 * minimum, minimum)) : 1;
         const drive = enginePull(this.speed, this.gear, this.transmission) * pull
           * (1 - .55 * fade) * (1 - .84 * smoothstep(this.torqueDip, 0, .12));
         // Rebuild traction after a hard wall strike, including under tow.

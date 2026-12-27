@@ -1,5 +1,9 @@
 # Rolling Start changelog
 
+## v1.0.9 — 27 December 2026
+
+- Manual acceleration at low speed now works the same way on all five courses. Higher gears pull away more slowly, so downshift after slowing down. Automatic shifting and top speeds are unchanged.
+
 ## v1.0.8 — 26 December 2026
 
 - In Manual, you can now start a drift without tapping the brake. Turn in and downshift at a speed above the lower gear’s limit, then shift back up as the rear steps out.

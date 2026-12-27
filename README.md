@@ -136,7 +136,7 @@ Open **Settings → Controls** to check steering, pedals and shift buttons.
 
 ## Shifting by ear
 
-In Manual, you can change gears during the rolling start without changing speed. Select **4th before the start line** to avoid engine braking when you take control.
+In Manual, you can change gears during the rolling start without changing speed. Select **4th before the start line** to avoid engine braking when you take control. If you slow to a crawl during the race, shift down to first for the quickest getaway.
 
 When accelerating through 1st, 2nd or 3rd, listen for the engine note to sharpen. The shift light turns amber at 8,300 RPM, **green at 8,500–8,800 RPM** and red above that. Shift up on green. At 9,000 RPM you’ll hear the limiter pulse. During a drift, shift back up once the rear swings out without waiting for the light.
 

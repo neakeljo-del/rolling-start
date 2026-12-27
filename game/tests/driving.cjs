@@ -53,6 +53,38 @@ assert(!damage.pixels.some(Boolean));
 const pack = new AIPackManager(damage);
 const clean = () => assert.deepEqual(damage.level.toArray(),[0,0,0,0]);
 const dt = 1 / 120;
+// Measure full-throttle launches without traffic on each starting straight.
+{
+  const {harbour}=load('harbour',{'./harbourRamps':load('harbourRamps'),'./harbourScene':{buildHarbour:()=>()=>{}}});
+  const {coast}=load('coast',{'./riviera':{buildRiviera:()=>()=>{}}});
+  const {cairn}=load('cairn',{'./fort':{buildFort:()=>()=>{}}});
+  const {redrock}=load('redrock',{'./canyon':{buildCanyon:()=>()=>{}}});
+  for (const road of [track, ...[cairn,redrock,coast,harbour].map(c=>new SpeedwayTrack(c))]) {
+    for (const mode of ['MT','AT']) for (const gear of [1,2,3,4]) {
+      const p = new physics.PlayerCarPhysics();
+      p.resetForRollingStart(road,mode,physics.GRID_DISTANCE);
+      Object.assign(p,{speed:0,gear,s:0,totalDistance:0});
+      p.update(dt,{throttle:true},road,false,0);
+      const engaged = mode==='AT' ? 1 : gear;
+      assert.equal(p.gear,engaged);
+      const target = [0,.87,2,4.5,8][engaged];
+      let ticks=1;
+      while (p.speed*physics.MPS_TO_MPH<60 && ticks*dt<9) {
+        p.update(dt,{throttle:true},road,false,0);
+        ticks++;
+      }
+      assert.equal(p.gear,engaged);
+      assert(Math.abs(ticks*dt-target)<=dt,road.course.id+' '+mode+' '+gear+' '+ticks*dt+' vs '+target);
+      if (mode==='MT') console.log(road.course.id,gear,(ticks*dt).toFixed(2));
+    }
+    const p = new physics.PlayerCarPhysics();
+    Object.assign(p,{gear:4,speed:65,lateral:12});
+    physics.wallContact(p,11,12,12,65,false,dt,road.harbour);
+    assert.equal(p.recoveringGear,4);
+  }
+  console.log('Five-course manual launch, automatic kickdown and impact recovery passed.');
+}
+
 const formationTicks = physics.ROLLING_START_SECONDS / dt;
 assert.equal(formationTicks,600);
 
