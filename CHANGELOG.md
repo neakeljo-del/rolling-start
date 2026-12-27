@@ -1,5 +1,10 @@
 # Rolling Start changelog
 
+## v1.0.16 — 27 December 2026
+
+- Harbour City’s Arcade ending now keeps the race on screen throughout the credits, removing pauses while other circuits loaded. All five course songs appear together in one panel.
+- Fixed clipped lettering on the Fort Cairn and Crescent Bay logos and track signs in Safari.
+
 ## v1.0.15 — 27 December 2026
 
 - Added optional experimental force feedback for Logitech G920 and G923 Xbox wheels in compatible PC modes. Untested on physical hardware and off by default.

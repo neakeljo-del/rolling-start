@@ -190,7 +190,7 @@ class RollingStartGame {
   private readonly statTopSpeed = document.getElementById('stat-top-speed')!;
 
   private accumulator = 0;
-  private readonly ending=new EndCredits(circuits,(id,shot,split)=>this.creditScene(id,shot,split));
+  private readonly ending=new EndCredits(circuits,(shot,split)=>this.creditScene(shot,split));
   private readonly pause = new PitMenu(
     () => this.resumeRace(),
     () => { this.resumeRace(); this.restart(); },
@@ -465,7 +465,6 @@ class RollingStartGame {
     this.tracks.delete(next.id);
     this.tracks.set(next.id,track);
     if(this.tracks.size>2){
-      // During credits the finished circuit stays pinned for instant Skip and Retry.
       const oldest=[...this.tracks.values()].find(t=>t!==track&&t!==this.track)!;
       this.tracks.delete(oldest.course.id);
       disposeTrack(oldest.group,[this.scene,track.group]);
@@ -863,7 +862,8 @@ class RollingStartGame {
     if(this.completedRace&&!this.attack&&this.track.harbour){
       this.resultsGasReady=false;
       this.ending.show(()=>{
-        this.clearCreditScene();
+        this.creditShot=undefined;
+        this.camera.clearViewOffset();
         leaderboard();
       },()=>this.audio.menuChime('select'),()=>{
         signedOff=true;
@@ -1654,35 +1654,24 @@ class RollingStartGame {
   }
 
   // Borrow the fleet and renderer, never the player's timing or record key.
-  private creditTrack?:SpeedwayTrack;
   private creditShot?:CreditCamera;
   private creditSplit=false;
   private creditTime=0;
   private shotTime=0;
-  private creditScene(id:string,shot:CreditCamera,split:boolean){
-    const course=circuits.find(c=>c.id===id)!;
-    if(this.creditTrack?.course!==course){
-      if(this.creditTrack&&this.creditTrack!==this.track)this.scene.remove(this.creditTrack.group);
-      const track=this.creditTrack=course===this.track.course?this.track:this.loadCircuit(course);
-      this.track.group.visible=track===this.track;
-      if(track!==this.track){
-        track.setMirror(this.track.direction===-1);
-        this.scene.add(track.group);
-      }
-      this.setSky(track);
+  private creditScene(shot:CreditCamera,split:boolean){
+    if(shot.start!==undefined){
       this.particles.reset();
-      this.demoRace.start(track,this.aiPack);
+      this.demoRace.start(this.track,this.aiPack,shot.start);
       this.creditTime=0;
     }
     this.shotTime=0;
     this.creditShot=shot;
     this.creditSplit=split;
-    this.runCredits(0);
-    this.lastFrameTime=performance.now();
+    // The animation loop renders once after tick, including on cuts.
   }
 
   private runCredits(elapsed:number){
-    const track=this.creditTrack!;
+    const track=this.track;
     this.shotTime+=elapsed;
     this.creditTime+=elapsed;
     while(this.creditTime>=1/120){
@@ -1694,14 +1683,6 @@ class RollingStartGame {
     if(this.creditSplit&&w&&h)this.camera.setViewOffset(w,h,w>h?-w*.24:0,w>h?0:h*.33,w,h);
     else if(this.camera.view?.enabled)this.camera.clearViewOffset();
     this.renderDemo(track,elapsed,this.creditShot);
-  }
-
-  private clearCreditScene(){
-    if(this.creditTrack&&this.creditTrack!==this.track)this.scene.remove(this.creditTrack.group);
-    this.creditTrack=undefined;
-    this.track.group.visible=true;
-    this.camera.clearViewOffset();
-    this.setSky(this.track);
   }
 
   private renderDemo(track:SpeedwayTrack,elapsed:number,shot?:CreditCamera){

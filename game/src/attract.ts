@@ -4,16 +4,16 @@ import type {PlayerCarPhysics} from './physics';
 import type {SpeedwayTrack} from './track';
 
 type View='chase'|'front'|'crane';
-export type CreditCamera={view:View,seconds:number,driver?:number};
-type Reel={start:number,drivers:[number,number,number],credit:number};
+export type CreditCamera={view:View,seconds:number,driver:number,start?:number};
+type Reel={start:number,drivers:[number,number,number]};
 // Race metres and grid indices, not door numbers. Each four-second cut
 // includes the exit of a natural slide. The race AI still decides the passes.
 const reels:Record<string,Reel>={
-  '777':   {start:410, drivers:[29,33,26],credit:22},
-  cairn:   {start:1100,drivers:[4,25,10],credit:33},
-  redrock: {start:2520,drivers:[26,25,20],credit:27},
-  coast:   {start:755, drivers:[6,0,10],credit:4},
-  harbour: {start:5650,drivers:[0,10,32],credit:28}
+  '777':   {start:410, drivers:[29,33,26]},
+  cairn:   {start:1100,drivers:[4,25,10]},
+  redrock: {start:2520,drivers:[26,25,20]},
+  coast:   {start:755, drivers:[6,0,10]},
+  harbour: {start:5650,drivers:[0,10,32]}
 };
 const views:View[]=['chase','front','crane'];
 
@@ -22,9 +22,8 @@ export class Attract {
   private aim=new T.Vector3();
   private rail?:ReturnType<SpeedwayTrack['sampleAt']>;
   constructor(private spectator:PlayerCarPhysics){}
-  start(track:SpeedwayTrack,pack:AIPackManager){
+  start(track:SpeedwayTrack,pack:AIPackManager,start=reels[track.course.id].start){
     this.ticks=0;
-    const {start}=reels[track.course.id];
     // Keep the unrendered player well clear of the field and its wake.
     this.spectator.resetForRollingStart(track,'MT',start-600);
     this.spectator.lateral=1000;
@@ -43,7 +42,7 @@ export class Attract {
     const reel=reels[track.course.id];
     const cut=Math.min(2,Math.floor(this.ticks/480));
     const view=reduced?'chase':credit?.view??views[cut];
-    const id=credit ? credit.driver??reel.credit : reel.drivers[reduced?0:cut];
+    const id=credit ? credit.driver : reel.drivers[reduced?0:cut];
     const car=pack.cars[id];
     const phase=credit?shotTime/credit.seconds:(this.ticks-480*cut)/480;
     const t=reduced ? .5 : T.MathUtils.smootherstep(phase,0,1);

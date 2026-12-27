@@ -26,6 +26,9 @@
 }
 .ending-shot:has(.ensemble) .ending-mark {left:76%;width:min(32vw,50vh);top:17%}
 .ending-shot:has(.ending-mark:empty) .ensemble {font-size:1em}
+.ending-copy.ensemble.music {gap:2.1vh}
+.ending-copy.music h2 {margin:0;font:inherit;text-transform:uppercase;letter-spacing:.05em}
+.ending-copy.music strong {font-size:1em}
 #end-credits button {
   position:absolute;right:max(4vw,env(safe-area-inset-right));bottom:max(4vh,env(safe-area-inset-bottom));
   display:flex;align-items:center;gap:.6em;min-height:44px;padding:.45em 1em;transform:skewX(-10deg);
@@ -41,6 +44,7 @@
   .ending-shot:has(.ensemble) .ending-scene:after {background:linear-gradient(175deg,transparent 32%,var(--light) 32% 32.6%,var(--ink) 32.6%,#040e31 80%)}
   .ending-copy.ensemble {width:100%;top:61%;gap:2.6vh;font-size:.85em}
   .ending-shot:has(.ending-mark:empty) .ensemble {font-size:.85em}
+  .ending-shot:has(.ending-mark:empty) .ensemble.music {gap:1.2vh;top:60%;font-size:min(4.3vh,7vw)}
 }
 @media(prefers-reduced-motion:no-preference){
   .ending-mark {animation:creditMark .5s cubic-bezier(.17,.85,.26,1.17) both}

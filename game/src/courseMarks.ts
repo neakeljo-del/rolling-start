@@ -13,6 +13,37 @@ const repeats=(n:number,draw:(i:number)=>string)=>Array.from({length:n},(_,i)=>d
 function type(label:string,x:number,y:number,size:number,width:number,fill:string,font='Impact, Arial Black, sans-serif',spacing=0){
   return `<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="900" letter-spacing="${spacing}" textLength="${width}" lengthAdjust="spacingAndGlyphs" fill="${fill}" stroke="url(#markInk)" stroke-width="10" paint-order="stroke" stroke-linejoin="round">${label}</text>`;
 }
+// Fixed outlines keep the last letters inside the badge even in WebKit
+// SVG textures, where textLength may be ignored.
+const serif:Record<string,[number,string]>={
+  ' ':[18,''],
+  F:[54,'M0 0H54V21H47L42 9H24V31H34L37 24H43V47H37L34 40H24V61L35 64V70H0V64L7 61V9L0 6Z'],
+  O:[64,'M32 0C75 0 75 70 32 70S-11 0 32 0ZM32 8C14 8 14 62 32 62S50 8 32 8Z'],
+  R:[66,'M0 0H33C66 0 69 30 46 37L60 61L66 64V70H44L29 41H24V61L31 64V70H0V64L7 61V9L0 6ZM24 9V33H29C47 33 47 9 30 9Z'],
+  T:[60,'M0 0H60V22H53L48 9H39V61L48 64V70H12V64L21 61V9H12L7 22H0Z'],
+  C:[58,'M57 4V24H50L44 10C11 -4 10 74 44 60L51 45H58L56 65C-17 94 -19 -21 57 4Z'],
+  A:[68,'M0 70V64L6 61L29 0H41L63 61L68 64V70H36V64L43 61L39 49H21L17 61L24 64V70ZM24 40H36L30 21Z'],
+  I:[33,'M0 0H33V6L25 9V61L33 64V70H0V64L8 61V9L0 6Z'],
+  N:[67,'M0 0H24L49 40V9L41 6V0H67V6L60 9V70H48L18 23V61L26 64V70H0V64L7 61V9L0 6Z'],
+  B:[60,'M0 0H34C63 0 66 25 46 32C69 36 65 70 35 70H0V64L7 61V9L0 6ZM24 8V29H29C44 29 44 8 30 8ZM24 37V62H30C47 62 47 37 30 37Z'],
+  Y:[66,'M0 0H33V6L26 9L38 31L49 9L42 6V0H66V6L60 9L44 40V61L53 64V70H17V64L26 61V40L7 9L0 6Z'],
+  r:[42,'M0 23L21 19V29C29 14 46 16 41 33L32 36L27 30L22 35V62L31 64V70H0V64L6 62V30L0 28Z'],
+  e:[46,'M46 46H17Q19 70 42 55L46 60C27 84 0 68 0 46C0 12 47 7 46 46ZM17 39H30C30 21 17 21 17 39Z'],
+  s:[41,'M39 22V35H33C24 15 5 31 21 36C59 45 40 81 1 68V53H7C16 74 38 58 21 53C-14 46 -2 11 39 22Z'],
+  c:[45,'M43 23V36H35L29 27C12 23 11 77 41 55L45 60C25 84 0 67 0 46C0 27 18 12 43 23Z'],
+  n:[56,'M0 23L21 19V26Q48 8 50 35V62L56 64V70H29V64L34 62V37Q34 24 22 33V62L27 64V70H0V64L6 62V30L0 28Z'],
+  t:[36,'M0 22L9 19L16 6H23V20H35V29H23V55Q23 65 34 59L36 65Q7 82 7 56V29H0Z']
+};
+function serifWord(label:string,x:number,y:number,size:number,width:number,fill:string){
+  const gap=label==='BAY'?9:4;
+  let advance=0;
+  const paths=Array.from(label,char=>{
+    const [w,d]=serif[char],offset=advance;
+    advance+=w+gap;
+    return d?`<path transform="translate(${offset})" d="${d}"/>`:'';
+  }).join('');
+  return `<g transform="translate(${x} ${y}) scale(${width/(advance-gap)} ${size/100}) translate(0 -70)" fill="${fill}" fill-rule="evenodd" stroke="url(#markInk)" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${paths}</g>`;
+}
 function cairnCastle(hot:string,ink:string){
   return `      <path d="M177 60L310 29 443 60 427 175 310 249 193 175Z" fill="#90232a" stroke="#ffca53" stroke-width="9"/>
       <path d="M205 108V49H223V62H240V49H257V88H274V26H290V38H302V26H318V38H330V26H346V88H363V49H380V62H397V49H415V117Z" fill="${hot}" stroke="${ink}" stroke-width="7"/>
@@ -30,8 +61,8 @@ export function cairnLintel(){
       <path d="M206 108H414L393 167 310 219 227 167Z" fill="${ink}" stroke="#ffcb61" stroke-width="5"/>
       <path d="M254 144L310 169 366 144 310 193Z" fill="${hot}"/>
     </g>
-    ${type('FORT',74,201,136,350,hot,'Georgia,serif',3)}
-    ${type('CAIRN',677,201,136,417,hot,'Georgia,serif',3)}`;
+    ${serifWord('FORT',74,201,136,350,hot)}
+    ${serifWord('CAIRN',677,201,136,417,hot)}`;
   return titleSvg('cairn','Fort Cairn','0 0 1168 240',art);
 }
 
@@ -68,8 +99,8 @@ export function bayGantry(){
       ${star(121,92,21)}${star(504,65,14)}
     </g>
     <g transform="translate(20 0) skewX(-14)">
-      ${type('Crescent',248,94,112,491,'url(#markIce)','Georgia,serif',-6)}
-      ${type('BAY',765,94,91,240,'#ffeaa0','Georgia,serif',8)}
+      ${serifWord('Crescent',248,94,112,491,'url(#markIce)')}
+      ${serifWord('BAY',765,94,91,240,'#ffeaa0')}
     </g>`);
 }
 
@@ -178,7 +209,7 @@ function board(id:string){
       <path d="M32 170L136 73 190 107 260 65 315 77 424 66 482 92 518 68 582 164Z" fill="#763425" stroke="#ffc755" stroke-width="5"/>
       ${cairnCastle(hot,ink)}
       <path d="M12 100H608L590 150 608 200H12L30 150Z" fill="${ink}" stroke="#ffcb61" stroke-width="6"/>
-      ${type('FORT CAIRN',40,182,88,540,hot,'Georgia,serif',2)}
+      ${serifWord('FORT CAIRN',40,182,88,540,hot)}
       <path d="M264 205L310 228 356 205 310 216Z" fill="#ffdf76"/>`;
     case 'redrock':{
       const rim='M21 165L80 99 537 99 602 166 540 222 79 222Z';
@@ -194,8 +225,8 @@ function board(id:string){
     }
     case 'coast':return `${bayEmblem(hot)}
       <g transform="translate(30 4) skewX(-14) rotate(-6 320 150)">
-        ${type('Crescent',34,163,122,494,ice,'Georgia,serif',-6)}
-        ${type('BAY',335,226,70,203,'#ffeaa0','Georgia,serif',8)}
+        ${serifWord('Crescent',34,163,122,494,ice)}
+        ${serifWord('BAY',335,226,70,203,'#ffeaa0')}
       </g>${star(121,92,21)}${star(504,65,14)}`;
     default:return `
       <defs>
