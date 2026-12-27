@@ -1,3 +1,4 @@
+import type { AICar } from './ai';
 import { button, keycap } from './buttons';
 import * as THREE from 'three';
 import type { PlayerCarPhysics } from './physics';
@@ -85,6 +86,70 @@ export class FinishSequence {
   hide() {
     this.results = true;
     this.banner.classList.add('hidden');
+  }
+
+  // FinishSequence can change lanes after the convoy has advanced. Restore
+  // clearance at the final poses, without moving the player or changing ranks.
+  private readonly convoy: (AICar | PlayerCarPhysics)[] = [];
+  private readonly finishWidth:number[]=[];
+  private readonly finishLength:number[]=[];
+  private readonly forward=new THREE.Vector3();
+  private roadFrame?:ReturnType<SpeedwayTrack['sampleAt']>;
+  public separateRunout(track:SpeedwayTrack, player:PlayerCarPhysics, cars:readonly AICar[]) {
+    const field=this.convoy;
+    field.length=0;
+    field.push(player,...cars);
+    for(let i=0;i<field.length;i++){
+      const car=field[i];
+      const road=this.roadFrame=track.sampleAt(car.s,this.roadFrame);
+      const q='visual' in car ? car.visual.root.quaternion : car.worldQuat;
+      this.forward.set(0,0,1).applyQuaternion(q);
+      const sin=Math.abs(this.forward.dot(road.right)),cos=Math.abs(this.forward.dot(road.tangent));
+      // Project each body onto the road, including steering, drift and spin.
+      this.finishWidth[i]=car.crash.active ? 2.85 : 1.22*cos+2.5*sin;
+      this.finishLength[i]=car.crash.active ? 2.85 : 2.5*cos+1.22*sin;
+    }
+    let changed=false;
+    for(let pass=0;pass<12;pass++){
+      let moved=false;
+      for(let i=1;i<field.length;i++){
+        const a=field[i];
+        for(let j=0;j<i;j++){
+          const b=field[j];
+          const gap=a.s-b.s-Math.round((a.s-b.s)/track.totalLength)*track.totalLength;
+          if(Math.abs(gap)>12)continue;
+          const side=a.lateral-b.lateral;
+          const dx=this.finishWidth[i]+this.finishWidth[j]-Math.abs(side);
+          if(dx<-.5)continue;
+          // A metre on the centreline covers less ground on the inside.
+          const bend=Math.max(Math.abs(track.sampleAt(a.s,true).curvature),
+            Math.abs(track.sampleAt(b.s,true).curvature),Math.abs(track.sampleAt(b.s+gap*.5,true).curvature));
+          const scale=Math.max(.5,1-bend*Math.max(Math.abs(a.lateral),Math.abs(b.lateral)));
+          const ds=(this.finishLength[i]+this.finishLength[j]+.12)/scale-Math.abs(gap);
+          const space=dx+Math.min(.5,bend*Math.abs(gap)*2.7);
+          if(ds<.00001 || space<.00001)continue;
+          const dir=Math.sign(side)||track.direction;
+          const roomA=Math.max(0,track.halfWidthAt(a.s)-1.4-dir*a.lateral);
+          const roomB=j===0?0:Math.max(0,track.halfWidthAt(b.s)-1.4+dir*b.lateral);
+          if(space<=ds && roomA+roomB>=space){
+            const shift=THREE.MathUtils.clamp(space*(j===0?1:.5),space-roomB,roomA);
+            a.lateral+=dir*shift;
+            b.lateral-=dir*(space-shift);
+          }else{
+            const rear=gap>0?b:a,front=gap>0?a:b;
+            const car=j===0?a:rear;
+            const offset=car===rear?-ds:ds;
+            car.totalDistance+=offset;
+            car.s=track.wrapS(car.s+offset);
+            if(rear!==player)rear.speed=Math.min(rear.speed,front.speed);
+          }
+          moved=true;
+        }
+      }
+      if(!moved)break;
+      changed=true;
+    }
+    return changed;
   }
 
   // Traffic has already advanced this tick. Work in road coordinates so a

@@ -1236,12 +1236,31 @@ class RollingStartGame {
   }
 
   private readonly cameraOffset = new THREE.Vector3();
+  private glanceYaw = 0;
+
+  private updateGlance(dt:number) {
+    if(this.phase!=='racing'||this.lookingBack||this.player.crash.active||this.player.spinning){
+      this.glanceYaw=0;
+      return;
+    }
+    const target=this.pad.lookYaw || 0;
+    // Take the short route across the rear seam. Release always restores
+    // the live driving camera, including its normal corner and drift lead.
+    if(!target&&!this.glanceYaw)return;
+    const diff=target-this.glanceYaw;
+    const arc=Math.atan2(Math.sin(diff),Math.cos(diff));
+    const step=arc*(1-Math.exp(-dt*(target?18:28)));
+    this.glanceYaw+=this.reducedMotion.matches?arc:THREE.MathUtils.clamp(step,-20*dt,20*dt);
+    this.glanceYaw=Math.atan2(Math.sin(this.glanceYaw),Math.cos(this.glanceYaw));
+    if(!target&&Math.abs(this.glanceYaw)<.005)this.glanceYaw=0;
+  }
 
   private updateCamera(dt: number): void {
     if (this.phase === 'finished' && !this.completedRace) return;
     this.lookingBack = (this.phase === 'racing' || this.phase === 'countdown')
       && !this.player.crash.active && !this.player.spinning
       && (this.keys.has(layout.back) || this.pad.held(1) || this.touch.lookingBack);
+    this.updateGlance(dt);
     // Short chassis tremor. Integrate distance in physics, sample here so
     // frame rate and changing engine speed cannot reset the phase.
     const d = this.player.totalDistance;
@@ -1512,6 +1531,33 @@ class RollingStartGame {
       return;
     }
 
+    if(this.glanceYaw){
+      const yaw=-this.glanceYaw;
+      const weight=THREE.MathUtils.smoothstep(Math.abs(yaw),0,Math.PI/2);
+      if(onboard){
+        // Rise clear of the bonnet when looking across the car or backwards.
+        lookTarget.sub(desiredPos).applyAxisAngle(sample.up,yaw);
+        desiredPos.lerp(car.worldPos,weight).addScaledVector(sample.up,2.05*weight);
+        lookTarget.add(desiredPos);
+      }else{
+        // Orbit the car in the banked road frame. Pull the eye in at the
+        // outside rail so a side glance can't put the camera behind a wall.
+        desiredPos.sub(car.worldPos).applyAxisAngle(sample.up,yaw);
+        const across=desiredPos.dot(sample.right);
+        const eyeS=car.s+desiredPos.dot(sample.tangent);
+        const edge=Math.min(this.track.wallAt(car.s),this.track.wallAt(eyeS))-.55;
+        const room=Math.max(0,edge-Math.sign(across)*car.lateral);
+        if(Math.abs(across)>room){
+          const height=desiredPos.dot(sample.up);
+          const scale=room/Math.abs(across);
+          desiredPos.multiplyScalar(scale).addScaledVector(sample.up,(1-scale)*Math.max(height,2.4));
+        }
+        desiredPos.add(car.worldPos);
+        lookTarget.sub(car.worldPos).applyAxisAngle(sample.up,yaw)
+          .multiplyScalar(1-weight).addScaledVector(sample.up,.85*weight).add(car.worldPos);
+      }
+    }
+
     // Follow in track space so the camera distance is independent of speed and frame rate.
     this.camera.position.copy(desiredPos);
 
@@ -1523,7 +1569,7 @@ class RollingStartGame {
       const across = car.worldPos.clone().addScaledVector(sample.up,.7)
         .sub(desiredPos).cross(camUp).normalize();
       const lead = lookTarget.clone().sub(desiredPos).dot(across);
-      lookTarget.addScaledVector(across,-.87*narrow*lead);
+      lookTarget.addScaledVector(across,-.87*narrow*lead*(1-THREE.MathUtils.smoothstep(Math.abs(this.glanceYaw),0,1)));
     }
     if (flyover) {
       const lift = technical ? THREE.MathUtils.smootherstep(this.countdownTimer,2.6,5) : 0;
@@ -1711,7 +1757,13 @@ class RollingStartGame {
     this.audio.trackside(this.phase === 'racing' || this.phase === 'countdown' || this.phase === 'runout'
       ? stands : 0, shade, this.player.isDrifting, this.player.driftAngle);
     this.playerVisual.setWheelTravel(this.player.totalDistance, this.player.speed, shade, this.track, this.player.lateral, this.isFinishShot() || this.phase === 'runout' ? this.player.totalDistance : this.player.wheelDistance);
-    if (!this.practice && !this.attack) this.aiPack.syncVisuals(this.track);
+    if (!this.practice && !this.attack) {
+      this.aiPack.syncVisuals(this.track);
+      if (this.completedRace && (this.phase === 'runout' || this.phase === 'finished') &&
+          this.finish.separateRunout(this.track,this.player,this.aiPack.cars)) {
+        this.aiPack.syncVisuals(this.track);
+      }
+    }
     if (this.phase === 'racing' || this.phase === 'countdown') {
       if (!this.practice && !this.attack) this.timing.live(this.currentLapTime);
       this.hud.update(this.player, this.raceTimer,

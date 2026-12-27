@@ -287,7 +287,7 @@ export class Controls {
       }
       this.message.textContent=this.capture!==undefined?
         (isPad?'Press a button or trigger. Move left to cancel.':'Press a new key. Esc cancels.')+' Used bindings swap.':
-        isPad?'Select an action to swap buttons. Steer with the left stick. Hold brake in Automatic or shift below 1st in Manual to reverse.':
+        isPad?'Select an action to swap buttons. Steer with the left stick. Look around with the right stick and release to centre. Hold brake in Automatic or shift below 1st in Manual to reverse.':
         'Select an action to customise. Enter starts a race. Esc pauses.';
       if(!isPad && this.capture===undefined){
         const guide=document.createElement('small');

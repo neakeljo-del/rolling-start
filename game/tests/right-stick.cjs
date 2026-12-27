@@ -1,0 +1,46 @@
+const assert=require('node:assert/strict'),ts=require('typescript'),fs=require('fs');
+const cache={three:require('three'),'./courseProps':{},'./fort':{},'./canyon':{},'./riviera':{},'./harbourScene':{},'./buttons':{},'./units':{}};
+const document={querySelector:()=>null,createElement:()=>({setAttribute(k,v){this[k]=v}})};
+function load(id){
+  if(cache[id])return cache[id];
+  const result=cache[id]={};
+  const source=fs.readFileSync('src/'+id+'.ts','utf8');
+  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  new Function('exports','require','document',js)(result,load,document);
+  return result;
+}
+const {bluewater,SpeedwayTrack}=load('track');
+SpeedwayTrack.prototype.buildMeshes=()=>{};
+const courses=[bluewater,load('cairn').cairn,load('redrock').redrock,load('coast').coast,load('harbour').harbour];
+const T=cache.three,physics=load('physics');
+const source=fs.readFileSync('src/main.ts','utf8');
+const methods=source.slice(source.indexOf('  private get gridFlyover'),source.indexOf('  private loop ='));
+const code=ts.transpileModule('class Rig {'+methods+'}',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+const Rig=new Function('THREE','layout','ROLLING_START_SECONDS',code+';return Rig;')(T,{back:'Space'},5);
+for(const course of courses){
+ const track=new SpeedwayTrack({...course,scenery:()=>()=>{}});
+ for(const mirror of [false,true])for(const mode of [0,1,2,3])for(const hz of [30,60,120]){
+  track.setMirror(mirror);
+  const player=new physics.PlayerCarPhysics();
+  player.resetForRollingStart(track,'AT',0);
+  player.lateral=0;player.syncTransform(track);
+  const camera=new T.PerspectiveCamera(58,16/9,.3,1800);
+  const rig=Object.assign(new Rig(),{player,camera,track,phase:'racing',cameraMode:mode,
+    keys:new Set(),pad:{held:()=>false,lookYaw:0},touch:{lookingBack:false},pause:{shakeScale:0},reducedMotion:{matches:false},
+    flightView:0,flightSide:0,incidentView:0,travelYaw:0,slideView:0,exitYaw:0,exitTime:0,roll:0,rollSpeed:0,
+    pitch:0,pitchSpeed:0,bump:new T.Vector3(),bumpVelocity:new T.Vector3()});
+  const hold=(yaw,time)=>{rig.pad.lookYaw=yaw;for(let i=0;i<hz*time;i++)rig.updateCamera(1/hz)};
+  hold(0,1);
+  const eye=camera.position.clone(),q=camera.quaternion.clone(),frame=track.sampleAt(0);
+  for(const side of [-1,1,2]){
+    hold(side*Math.PI/2,.6);
+    const view=camera.getWorldDirection(new T.Vector3());
+    assert(side===2?view.dot(frame.tangent)<-.7:view.dot(frame.right)*side>.7,course.name+' mode '+mode+' side '+side);
+    hold(0,.36);
+    assert.equal(rig.cameraMode,mode);
+    assert.equal(rig.glanceYaw,0);
+    assert(camera.position.distanceTo(eye)<1e-5&&q.angleTo(camera.quaternion)<1e-5,'Restore exact neutral view');
+  }
+ }
+ console.log(course.name,'right stick and recentring passed');
+}

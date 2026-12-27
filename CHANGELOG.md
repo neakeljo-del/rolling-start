@@ -1,5 +1,10 @@
 # Rolling Start changelog
 
+## v1.0.10 — 27 December 2026
+
+- Use the right stick on a standard gamepad to look around while driving. Release it to return to your selected camera. The existing look-back button still works.
+- Fixed cars overlapping during post-race cinematics, including close finishes and side-by-side passes.
+
 ## v1.0.9 — 27 December 2026
 
 - CPU drivers now make small steering corrections during drifts and straighten up gradually on corner exits across all five courses.

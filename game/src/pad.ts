@@ -87,6 +87,8 @@ function readBindings(key:string, pad:Gamepad): Binding[] | undefined {
 
 // Standard Gamepad layout. Triggers are analogue even before the digital click.
 export class RacePad {
+  // Signed angle from forward. Raw devices may use these axes for pedals.
+  lookYaw = 0;
   steer = 0;
   gas = 0;
   brake = 0;
@@ -205,7 +207,7 @@ export class RacePad {
       } else this.labels = prompts.generic;
     }
     this.tabDirection = 0;
-    this.steer = this.gas = this.brake = this.edges = 0;
+    this.lookYaw = this.steer = this.gas = this.brake = this.edges = 0;
     if (!pad) {
       this.index = -1;
       this.previous = 0;
@@ -256,6 +258,16 @@ export class RacePad {
       return pad;
     }
     if(this.wheel)return pad;
+    if (pad.mapping === 'standard' && pad.axes.length >= 4) {
+      const x=pad.axes[2], y=pad.axes[3];
+      const strength=Math.min(1,Math.max(0,(Math.hypot(x,y)-.18)/.72));
+      if(strength>0){
+        const angle=Math.atan2(x,-y);
+        // Keep the rear direction continuous as the stick crosses straight down.
+        const gain=strength*strength*(3-2*strength);
+        this.lookYaw=angle*gain+Math.sign(angle)*(1-gain)*Math.PI*Math.max(0,Math.abs(angle)*2/Math.PI-1);
+      }
+    }
     const pedal = (v:number) => Math.max(0, (v - .025) / .975);
     this.gas = pedal(this.gas);
     this.brake = pedal(this.brake);
