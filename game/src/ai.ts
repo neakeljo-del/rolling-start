@@ -872,8 +872,8 @@ export class AIPackManager {
       // gearbox-specific and fade it out before the tightest apexes.
       const manual = player.transmission === 'MT';
       // Fixed qualifying slots, independent of race position or player gap.
-      // The AT front three carry up to 0.65 m/s more through fast sections.
-      const openingPace = !manual && slotsBack < 3
+      // The front three in both transmissions carry up to 0.65 m/s more through fast sections.
+      const openingPace = slotsBack < 3
         ? .65 * (1 - smoothstep(car.totalDistance / track.totalLength, 1, 1.4)) : 0;
       const offset = (manual ? BAY_MANUAL_OFFSETS : BAY_OFFSETS)[slotsBack] ?? 0;
       const spread = (qualifying-22)*(manual ? .10 : .14) - (manual ? 0 : (i%4-1.5)*.46) - car.longGear*.5;

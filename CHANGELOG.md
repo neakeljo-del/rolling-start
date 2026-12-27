@@ -3,7 +3,7 @@
 ## v1.0.12 — 27 December 2026
 
 - Rivals on all five courses can cover the inside earlier and tuck into your slipstream after you pass. If their first attempt stalls, they can drop back for another run.
-- In Automatic at Crescent Bay, King, Nova and Cobalt carry a little more speed through faster sections early in the race. The extra pace fades out by 40% of lap two. Manual is unchanged.
+- In both Automatic and Manual at Crescent Bay, King, Nova and Cobalt carry a little more speed through faster sections early in the race. The extra pace fades out by 40% of lap two.
 
 ## v1.0.11 — 27 December 2026
 

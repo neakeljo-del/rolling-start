@@ -66,6 +66,7 @@ Drop off the mesa, sweep across the dam and dive straight into the sandstone tun
 
 The course starts on the waterfront in the late afternoon. Race past Casino Étoile, thread the narrow streets of Old Town and climb through the vineyards beneath a Roman aqueduct.
 
+- **Chasing the leaders.** King, Nova and Cobalt carry extra speed through the faster sections on lap one in both Automatic and Manual. That advantage fades over the first 40% of lap two.
 - **Vineyard switchbacks.** Three bends come in quick succession. Choosing Vineyard Hairpin in Section Practice drops you on the approach to the middle hairpin.
 - **Seafront pavilion.** The asphalt gives way to brick. Two banks of stone pillars divide the courtyard into four equal openings, with room to change your line between the two banks.
 - **Lighthouse and bridge.** The road tightens around the headland before the run back across the white suspension bridge. Watch for dolphins on the final lap.
