@@ -779,8 +779,12 @@ body:has(.pit-menu[open]) #airflow i { animation-play-state:paused; }
 .pit-menu.reading-updates header span:first-of-type {display:none}
 .pit-actions:is([data-page="credits"],[data-page="updates"]) {align-self:stretch;min-height:0}
 .pit-actions .release-notes {text-align:left;text-transform:none;touch-action:pan-y}
-.release-notes small:not(:first-child) {margin-top:1em}
-.release-notes small + p {margin:.25em 0 .6em}
+.release-notes article+article {border-top:1px solid #426795;margin-top:1em;padding-top:.85em}
+.liner.release-notes h3 {display:flex;align-items:baseline;flex-wrap:wrap;gap:.25em .8em;font-size:1.32em;color:var(--gold)}
+.release-notes h3 span {font:600 .67em/1.3 var(--sans);color:var(--ice);letter-spacing:normal;text-transform:none;text-shadow:none}
+.release-notes ul {padding-left:1.2em;margin:.45em 0;color:#daeaff;font-weight:500}
+.release-notes li+li {margin-top:.4em}
+.release-notes li::marker {color:var(--ice)}
 .pit-actions .liner {overflow:auto;overscroll-behavior:contain}
 .pit-actions:is([data-page="credits"],[data-page="updates"]) button {flex:none;margin-top:auto}
 .pit-actions[hidden]{display:none}

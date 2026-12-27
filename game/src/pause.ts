@@ -70,16 +70,7 @@ export class PitMenu {
         </div>
         <div class="pit-actions" data-page="credits" hidden>${booklet(courses)}<button>Back ${actionKey('back')}</button></div>
         <div class="pit-actions" data-page="updates" hidden>
-          <div class="liner release-notes">
-            <small>Rival pace</small>
-            <p>King, Nova and Cobalt have consistent top speeds across all five circuits. Rivals share your speed limit and can still pull ahead in a slipstream.</p>
-            <small>Section Practice</small>
-            <p>Each circuit remembers your last section. Look for your best time beside each section for the current layout and transmission. Choose Retry section to try again.</p>
-            <small>Ghost controls</small>
-            <p>Pause during Time Attack or Section Practice to turn your ghost on or off without restarting.</p>
-            <small>Audio previews</small>
-            <p>Adjust Engine, Effects or Voices to hear a sample. Music and mute shortcuts now show a separate message during the countdown.</p>
-          </div>
+          <div class="liner release-notes"></div>
           <button>Back ${actionKey('back')}</button>
         </div>
       </div>
@@ -101,6 +92,8 @@ export class PitMenu {
       <span class="pad-controls"><kbd>↑ ↓</kbd> Navigate　 <kbd data-pad="confirm">✕</kbd> Select</span></footer>
       <footer class="mix-help"><span class="key-controls"><kbd>← →</kbd> Adjust　 <kbd>Enter</kbd> Mute / Select</span>
       <span class="pad-controls"><kbd>← →</kbd> Adjust　 <kbd data-pad="confirm">✕</kbd> Mute / Select</span></footer>`;
+    const notes = document.querySelector<HTMLTemplateElement>('#release-notes');
+    if(notes)this.panel.querySelector('.release-notes')!.append(notes.content.cloneNode(true));
     const notices = document.querySelector<HTMLTemplateElement>('#software-notices');
     if (notices) {
       // Keep the packaged licences verbatim. Only blank lines separate paragraphs.

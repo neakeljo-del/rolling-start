@@ -5,6 +5,7 @@
 - Assign D-pad directions or spare buttons to look left, right, behind or forward on standard controllers and calibrated wheels. Release to recentre. Menu navigation still works with the same D-pad.
 - Controller Setup now shows which stick steers and which looks around. Swap sticks or turn off stick look-around.
 - Wheel setup now switches tabs with left and right, keeps your place after binding a button and unlocks the other tabs after calibration.
+- What’s New now shows the five most recent updates, with version numbers and dates.
 
 ## v1.0.10 — 27 December 2026
 
